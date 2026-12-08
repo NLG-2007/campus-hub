@@ -8,7 +8,7 @@
   <!-- 解决 favicon.ico 404 报错 -->
   <link rel="icon" href="data:,">
 
-  <!-- 引入 Supabase (加上 crossorigin 解决浏览器拦截警告) -->
+  <!-- 引入 Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
   
   <style>
@@ -129,9 +129,9 @@
           <input type="number" id="itemPrice" placeholder="如：50">
         </div>
         <div class="form-group" id="typeGroup">
-          <label>类型</label>
+          <label>发布类型</label>
           <select id="itemType">
-            <option value="lost">寻找失物 / 捡到物品</option>
+            <option value="lost">失物招领</option>
             <option value="trade">二手交易</option>
           </select>
         </div>
@@ -191,14 +191,14 @@
 
   <script>
     // ============================================================
-    // 1. 初始化 Supabase (替换成你自己的 URL 和 Key)
+    // 1. 初始化 Supabase
     // ============================================================
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // ============================================================
-    // 2. 全局状态
+    // 2. 全局状态与工具函数 (翻译报错)
     // ============================================================
     let currentUser = null;
     let currentTab = 'lost';
@@ -218,6 +218,29 @@
     const chatInput = document.getElementById('chatInput');
     const modalOverlay = document.getElementById('modalOverlay');
     const publishForm = document.getElementById('publishForm');
+
+    // 💡 翻译工具：把 Supabase 的英文报错变成中文
+    function translateError(errorMsg) {
+      const msg = errorMsg.toLowerCase();
+      if (msg.includes('null value') || msg.includes('not-null constraint')) {
+        const colMatch = errorMsg.match(/column "(.*?)"/);
+        const col = colMatch ? colMatch[1] : '未知';
+        return `发布失败：数据库提示 [${col}] 字段不能为空。请检查是否漏填，或去 Supabase 数据库解除必填限制。`;
+      }
+      if (msg.includes('invalid input syntax')) {
+        return `发布失败：数据格式错误（比如把价格填成了文字）。`;
+      }
+      if (msg.includes('violates foreign key constraint')) {
+        return `发布失败：关联的用户信息不存在，请重新登录。`;
+      }
+      if (msg.includes('jwt expired')) {
+        return `登录已过期，请刷新页面重新登录。`;
+      }
+      if (msg.includes('failed to fetch')) {
+        return `网络连接失败，请检查网络或科学上网环境。`;
+      }
+      return `操作失败：${errorMsg} (请联系管理员)`;
+    }
 
     // ============================================================
     // 3. 认证逻辑
@@ -257,7 +280,7 @@
           document.getElementById('authModalTitle').innerText = '登录';
           document.getElementById('toggleAuthMode').innerText = '去注册';
         }
-      } catch (err) { alert(err.message); }
+      } catch (err) { alert(translateError(err.message)); }
     };
 
     document.getElementById('toggleAuthMode').onclick = (e) => {
@@ -292,7 +315,8 @@
         allItems = merged.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
       } else {
         const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
-        const { data } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
+        const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
+        if (error) { alert(translateError(error.message)); loadingEl.style.display = 'none'; return; }
         allItems = data || [];
       }
       
@@ -315,8 +339,9 @@
       allItems.forEach(item => {
         const card = document.createElement('div');
         card.className = 'card';
+        // 注意：这里的 image_url 判空也已经处理了
         card.innerHTML += `
-          <img class="card-img" src="${item.image_url || 'https://via.placeholder.com/300x160?text=无图'}" loading="lazy">
+          <img class="card-img" src="${item.image_url || 'https://via.placeholder.com/300x160?text=暂无图片'}" loading="lazy">
           <div class="card-body">
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
@@ -331,7 +356,7 @@
     }
 
     // ============================================================
-    // 5. 发布功能
+    // 5. 发布功能 (核心防错优化)
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
@@ -353,17 +378,32 @@
       const type = document.getElementById('itemType').value;
       const table = type === 'lost' ? 'lost_found' : 'second_hand';
       
+      // 强制处理数据，绝对不把 null 传给数据库
+      const imageVal = document.getElementById('itemImage').value.trim();
+      
       const payload = {
         user_id: currentUser.id,
-        item_name: document.getElementById('itemName').value,
-        description: document.getElementById('itemDesc').value,
-        image_url: document.getElementById('itemImage').value || null,
+        item_name: document.getElementById('itemName').value.trim(),
+        description: document.getElementById('itemDesc').value.trim(),
+        image_url: imageVal !== '' ? imageVal : "https://via.placeholder.com/300x160?text=无图", // 兜底
       };
-      if (type === 'trade') payload.price = parseFloat(document.getElementById('itemPrice').value);
+
+      if (type === 'trade') {
+        const priceVal = parseFloat(document.getElementById('itemPrice').value);
+        payload.price = isNaN(priceVal) ? 0 : priceVal; 
+        payload.category = '其他'; // 兜底之前的分类报错
+      }
 
       const { error } = await supabaseClient.from(table).insert([payload]);
-      if (error) { alert('发布失败: ' + error.message); } 
-      else { alert('发布成功！'); modalOverlay.style.display = 'none'; fetchData(); }
+      
+      if (error) { 
+        // 用翻译函数报错
+        alert(translateError(error.message)); 
+      } else { 
+        alert('发布成功！'); 
+        modalOverlay.style.display = 'none'; 
+        fetchData(); 
+      }
     };
 
     // ============================================================
@@ -427,7 +467,7 @@
         item_id: currentChatItemId,
         content: content
       });
-      if (error) alert('发送失败：' + error.message);
+      if (error) alert(translateError(error.message));
     };
 
     function setupRealtimeChat() {
