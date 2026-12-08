@@ -4,7 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>校园云平台 - 安全交易与失物招领</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <!-- 解决 favicon.ico 404 报错 -->
+  <link rel="icon" href="data:,">
+
+  <!-- 引入 Supabase (加上 crossorigin 解决浏览器拦截警告) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+  
   <style>
     /* ===== 全局重置与变量 ===== */
     :root {
@@ -36,7 +42,7 @@
     #auth-area .user-info { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 12px; background: white; padding: 6px 6px 6px 20px; border-radius: 30px; box-shadow: var(--card-shadow); }
     #auth-area .user-info button { padding: 6px 16px; border-radius: 20px; border: none; background: #fee2e2; color: #ef4444; cursor: pointer; font-weight: 600; }
     
-    /* Tabs & 筛选 */
+    /* Tabs */
     .tabs { display: flex; justify-content: center; gap: 16px; margin: 20px 0 30px; flex-wrap: wrap; }
     .tab-btn { padding: 12px 32px; border: none; background: white; border-radius: 30px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: var(--card-shadow); color: var(--text-muted); transition: 0.3s; }
     .tab-btn:hover { transform: translateY(-2px); }
@@ -57,7 +63,6 @@
     .card-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
-    .sold-tag { position: absolute; top: 12px; right: 12px; background: rgba(239, 68, 68, 0.9); color: white; font-size: 12px; padding: 4px 12px; border-radius: 20px; font-weight: 700; }
 
     /* 弹窗通用 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
@@ -78,6 +83,10 @@
     .chat-input-area input { flex-grow: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
     .chat-input-area button { padding: 0 20px; background: var(--primary-gradient); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
+
+    /* 加载状态 */
+    #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
+    #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
   </style>
 </head>
 <body>
@@ -101,8 +110,8 @@
 
     <div class="publish-area"><button class="publish-btn" id="publishBtn">✚ 发布信息</button></div>
     <div id="data-container"></div>
-    <div class="loading" id="loading" style="display:none; text-align:center; padding:40px;">⏳ 加载中...</div>
-    <div class="empty-state" id="empty-state" style="display:none; text-align:center; padding:40px; color:#94a3b8;">📭 没有信息</div>
+    <div id="loading">⏳ 加载中...</div>
+    <div id="empty-state">📭 这里空荡荡的，快去发布一条吧～</div>
   </div>
 
   <!-- 发布弹窗 -->
@@ -110,7 +119,32 @@
     <div class="modal">
       <button class="close-btn" id="closeModal">&times;</button>
       <h2 id="modalTitle" style="text-align:center; margin-bottom:24px;">发布信息</h2>
-      <form id="publishForm"></form>
+      <form id="publishForm">
+        <div class="form-group">
+          <label>物品名称</label>
+          <input type="text" id="itemName" required placeholder="如：蓝牙耳机">
+        </div>
+        <div class="form-group" id="priceGroup" style="display:none;">
+          <label>价格 (元)</label>
+          <input type="number" id="itemPrice" placeholder="如：50">
+        </div>
+        <div class="form-group" id="typeGroup">
+          <label>类型</label>
+          <select id="itemType">
+            <option value="lost">寻找失物 / 捡到物品</option>
+            <option value="trade">二手交易</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>详细描述（失物请务必隐藏关键特征防冒领）</label>
+          <textarea id="itemDesc" rows="3" required placeholder="描述一下物品..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>图片链接（可选）</label>
+          <input type="url" id="itemImage" placeholder="https://...">
+        </div>
+        <button type="submit" class="submit-btn" id="publishSubmitBtn">提交发布</button>
+      </form>
     </div>
   </div>
 
@@ -133,14 +167,14 @@
     </div>
   </div>
 
-  <!-- 登录弹窗 -->
+  <!-- 登录/注册弹窗 -->
   <div class="modal-overlay" id="authModalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeAuthModal">&times;</button>
       <h2 id="authModalTitle" style="text-align:center; margin-bottom:24px;">登录</h2>
       <form id="authForm">
         <div class="form-group">
-          <label>校园邮箱</label>
+          <label>邮箱</label>
           <input type="email" id="authEmail" required placeholder="your@email.com">
         </div>
         <div class="form-group">
@@ -150,14 +184,14 @@
         <button type="submit" class="submit-btn" id="authSubmitBtn">登录</button>
       </form>
       <p style="text-align:center; margin-top:20px; font-size:14px;">
-        <a href="#" id="toggleAuthMode" style="color: #8b5cf6; font-weight: 600;">去注册</a>
+        <a href="#" id="toggleAuthMode" style="color: #8b5cf6; font-weight: 600;">还没有账号？去注册</a>
       </p>
     </div>
   </div>
 
   <script>
     // ============================================================
-    // 1. 初始化 Supabase
+    // 1. 初始化 Supabase (替换成你自己的 URL 和 Key)
     // ============================================================
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
@@ -182,6 +216,8 @@
     const chatArea = document.getElementById('chat-area');
     const chatMessages = document.getElementById('chatMessages');
     const chatInput = document.getElementById('chatInput');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const publishForm = document.getElementById('publishForm');
 
     // ============================================================
     // 3. 认证逻辑
@@ -245,9 +281,11 @@
       }
       
       loadingEl.style.display = 'block';
+      emptyState.style.display = 'none';
+      dataContainer.innerHTML = '';
+      
       let query;
       if (currentTab === 'mine') {
-        // 获取我的发布（合并失物和二手）
         const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
         const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
         let merged = [...(res1.data||[]), ...(res2.data||[])];
@@ -277,9 +315,6 @@
       allItems.forEach(item => {
         const card = document.createElement('div');
         card.className = 'card';
-        if (item.is_sold) {
-          card.innerHTML = `<div class="sold-tag">已售出</div>`;
-        }
         card.innerHTML += `
           <img class="card-img" src="${item.image_url || 'https://via.placeholder.com/300x160?text=无图'}" loading="lazy">
           <div class="card-body">
@@ -289,7 +324,6 @@
           </div>
         `;
         
-        // 点击卡片查看详情/私聊
         card.onclick = () => openDetailModal(item, currentTab === 'lost' ? 'lost_found' : 'second_hand');
         grid.appendChild(card);
       });
@@ -297,13 +331,49 @@
     }
 
     // ============================================================
-    // 5. 私聊与详情逻辑 (核心防骗机制)
+    // 5. 发布功能
+    // ============================================================
+    document.getElementById('publishBtn').onclick = () => {
+      if (!currentUser) { alert('请先登录！'); return; }
+      modalOverlay.style.display = 'flex';
+      publishForm.reset();
+      updatePublishFormType();
+    };
+
+    document.getElementById('closeModal').onclick = () => modalOverlay.style.display = 'none';
+
+    document.getElementById('itemType').onchange = updatePublishFormType;
+    function updatePublishFormType() {
+      const type = document.getElementById('itemType').value;
+      document.getElementById('priceGroup').style.display = type === 'trade' ? 'block' : 'none';
+    }
+
+    publishForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const type = document.getElementById('itemType').value;
+      const table = type === 'lost' ? 'lost_found' : 'second_hand';
+      
+      const payload = {
+        user_id: currentUser.id,
+        item_name: document.getElementById('itemName').value,
+        description: document.getElementById('itemDesc').value,
+        image_url: document.getElementById('itemImage').value || null,
+      };
+      if (type === 'trade') payload.price = parseFloat(document.getElementById('itemPrice').value);
+
+      const { error } = await supabaseClient.from(table).insert([payload]);
+      if (error) { alert('发布失败: ' + error.message); } 
+      else { alert('发布成功！'); modalOverlay.style.display = 'none'; fetchData(); }
+    };
+
+    // ============================================================
+    // 6. 私聊与详情逻辑
     // ============================================================
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
       document.getElementById('detail-content').innerHTML = `
         <p style="margin-bottom:10px;"><strong>描述：</strong>${item.description || '无'}</p>
-        <img src="${item.image_url}" style="width:100%; border-radius:12px; margin-top:10px;">
+        ${item.image_url ? `<img src="${item.image_url}" style="width:100%; border-radius:12px; margin-top:10px;">` : ''}
       `;
       detailModalOverlay.style.display = 'flex';
 
@@ -319,7 +389,6 @@
       }
     }
 
-    // 加载聊天记录
     async function loadChatHistory() {
       chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
       const { data, error } = await supabaseClient
@@ -333,14 +402,13 @@
       
       chatMessages.innerHTML = '';
       if (data.length === 0) {
-        chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂时没有聊天记录，发个消息打个招呼吧～</div>';
+        chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录，发个消息打个招呼吧～</div>';
       } else {
         data.forEach(msg => appendMessage(msg));
       }
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    // 渲染单条消息
     function appendMessage(msg) {
       const div = document.createElement('div');
       div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
@@ -349,12 +417,10 @@
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
-    // 发送消息
     document.getElementById('sendChatBtn').onclick = async () => {
       const content = chatInput.value.trim();
       if (!content) return;
       chatInput.value = '';
-
       const { error } = await supabaseClient.from('messages').insert({
         sender_id: currentUser.id,
         receiver_id: currentReceiverId,
@@ -364,14 +430,11 @@
       if (error) alert('发送失败：' + error.message);
     };
 
-    // 实时监听新消息
     function setupRealtimeChat() {
       if (chatSubscription) supabaseClient.removeSubscription(chatSubscription);
-      
       chatSubscription = supabaseClient.channel('custom-all-channel')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
           const newMsg = payload.new;
-          // 只有当前正在查看这个物品的聊天，且消息涉及我和对方，才显示
           if (newMsg.item_id === currentChatItemId && 
              (newMsg.sender_id === currentUser.id || newMsg.sender_id === currentReceiverId)) {
             appendMessage(newMsg);
@@ -380,13 +443,14 @@
         .subscribe();
     }
 
-    // 关闭弹窗清理
     document.getElementById('closeDetailModal').onclick = () => {
       detailModalOverlay.style.display = 'none';
       if (chatSubscription) { supabaseClient.removeSubscription(chatSubscription); chatSubscription = null; }
     };
 
-    // Tabs 切换
+    // ============================================================
+    // 7. Tabs 切换
+    // ============================================================
     document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
     document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
     document.getElementById('tab-mine').onclick = () => { currentTab = 'mine'; updateTabs(); fetchData(); };
@@ -396,6 +460,7 @@
       document.getElementById(`tab-${currentTab}`).classList.add('active');
     }
 
+    // 页面加载时初始化
     initUser();
   </script>
 </body>
