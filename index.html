@@ -241,14 +241,12 @@
     let allItems = [];
     let isLoginMode = true;
     
-    // 私聊相关
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
 
-    // 批量删除相关
     let isBatchMode = false;
-    let selectedItems = new Set(); // 存放选中项的 "表名:id" 字符串
+    let selectedItems = new Set();
 
     // DOM 引用
     const dataContainer = document.getElementById('data-container');
@@ -265,7 +263,6 @@
     const selectedCountEl = document.getElementById('selected-count');
     const toggleBatchModeBtn = document.getElementById('toggleBatchModeBtn');
 
-    // 💡 翻译工具：把 Supabase 的英文报错变成中文
     function translateError(errorMsg) {
       const msg = errorMsg.toLowerCase();
       if (msg.includes('null value') || msg.includes('not-null constraint')) {
@@ -273,10 +270,10 @@
         const col = colMatch ? colMatch[1] : '未知';
         return `发布失败：数据库提示 [${col}] 字段不能为空。请检查是否漏填，或去 Supabase 解除限制。`;
       }
-      if (msg.includes('invalid input syntax')) return `格式错误（比如把价格填成了文字）。`;
+      if (msg.includes('invalid input syntax')) return `格式错误。`;
       if (msg.includes('violates foreign key constraint')) return `关联的用户信息不存在，请重新登录。`;
       if (msg.includes('jwt expired')) return `登录已过期，请刷新页面重新登录。`;
-      if (msg.includes('failed to fetch')) return `网络连接失败，请检查网络。`;
+      if (msg.includes('failed to fetch')) return `网络连接失败。`;
       return `操作失败：${errorMsg}`;
     }
 
@@ -331,13 +328,14 @@
     document.getElementById('closeAuthModal').onclick = () => document.getElementById('authModalOverlay').style.display = 'none';
 
     // ============================================================
-    // 4. 数据渲染与获取 (包含批量删除UI)
+    // 4. 数据渲染与获取
     // ============================================================
     async function fetchData() {
       if (currentTab === 'mine' && !currentUser) {
         dataContainer.innerHTML = '';
         emptyState.style.display = 'block';
         emptyState.innerText = '请先登录 🙋';
+        batchControls.style.display = 'none';
         return;
       }
       
@@ -353,13 +351,13 @@
           ...(res2.data||[]).map(d => ({...d, _table: 'second_hand'}))
         ];
         allItems = merged.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-        batchControls.style.display = 'flex'; // 显示批量按钮
+        batchControls.style.display = 'flex';
       } else {
         const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
         const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
         if (error) { alert(translateError(error.message)); loadingEl.style.display = 'none'; return; }
         allItems = data || [];
-        batchControls.style.display = 'none'; // 隐藏批量按钮
+        batchControls.style.display = 'none';
         isBatchMode = false;
         updateBatchUI();
       }
@@ -384,6 +382,7 @@
       allItems.forEach(item => {
         const card = document.createElement('div');
         card.className = 'card';
+        
         if (currentTab === 'mine' && isBatchMode) {
           const itemKey = `${item._table}:${item.id}`;
           if (selectedItems.has(itemKey)) card.classList.add('selected');
@@ -407,14 +406,36 @@
           <div class="card-body">
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
-            <div class="card-seller">👤 发布者 ID: ${item.user_id ? item.user_id.slice(0,6) : '未知'}</div>
+            <div class="card-seller">👤 发布者: 我</div>
           </div>
         `;
+
+        // 单条删除按钮（仅在“我的发布”且非批量模式时显示）
+        if (currentTab === 'mine' && !isBatchMode) {
+          const delBtn = document.createElement('button');
+          delBtn.innerText = '删除';
+          delBtn.style.cssText = 'margin: 0 16px 16px; padding: 8px; background: #fee2e2; color: #ef4444; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: 0.2s;';
+          delBtn.onmouseover = () => delBtn.style.background = '#fca5a5';
+          delBtn.onmouseout = () => delBtn.style.background = '#fee2e2';
+          delBtn.onclick = async (e) => {
+            e.stopPropagation();
+            if (!confirm('确定要删除这条发布吗？')) return;
+            try {
+              const { error } = await supabaseClient.from(item._table).delete().eq('id', item.id);
+              if (error) throw error;
+              alert('删除成功');
+              fetchData();
+            } catch (err) {
+              alert(translateError(err.message));
+            }
+          };
+          card.appendChild(delBtn);
+        }
         
         card.onclick = () => {
           if (isBatchMode && currentTab === 'mine') {
             const cb = card.querySelector('.card-checkbox');
-            cb.click();
+            if(cb) cb.click();
           } else {
             openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
           }
@@ -425,7 +446,7 @@
     }
 
     // ============================================================
-    // 5. 发布功能 (支持本地图片上传)
+    // 5. 发布功能 (含本地图片上传)
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
@@ -443,7 +464,6 @@
       document.getElementById('priceGroup').style.display = type === 'trade' ? 'block' : 'none';
     }
 
-    // 图片预览功能
     document.getElementById('itemImageFile').onchange = (e) => {
       const file = e.target.files[0];
       if (file) {
@@ -469,26 +489,20 @@
         const table = type === 'lost' ? 'lost_found' : 'second_hand';
         let imageUrl = "https://via.placeholder.com/300x160?text=无图";
 
-        // 1. 上传图片到 Supabase Storage
         const file = document.getElementById('itemImageFile').files[0];
         if (file) {
           const fileExt = file.name.split('.').pop();
           const fileName = `${currentUser.id}-${Date.now()}.${fileExt}`;
           
           const { data: uploadData, error: uploadError } = await supabaseClient.storage
-            .from('images')
-            .upload(fileName, file);
+            .from('images').upload(fileName, file);
           
           if (uploadError) throw uploadError;
           
-          const { data: { publicUrl } } = supabaseClient.storage
-            .from('images')
-            .getPublicUrl(fileName);
-            
+          const { data: { publicUrl } } = supabaseClient.storage.from('images').getPublicUrl(fileName);
           imageUrl = publicUrl;
         }
 
-        // 2. 插入数据到数据库
         const payload = {
           user_id: currentUser.id,
           item_name: document.getElementById('itemName').value.trim(),
@@ -557,16 +571,20 @@
         const lostIds = [];
         const tradeIds = [];
         
-        // 分类准备要删除的ID
         selectedItems.forEach(key => {
           const [table, id] = key.split(':');
           if (table === 'lost_found') lostIds.push(id);
           else if (table === 'second_hand') tradeIds.push(id);
         });
 
-        // 执行删除数据库记录
-        if (lostIds.length > 0) await supabaseClient.from('lost_found').delete().in('id', lostIds);
-        if (tradeIds.length > 0) await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+        if (lostIds.length > 0) {
+          const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
+          if (error) throw error;
+        }
+        if (tradeIds.length > 0) {
+          const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+          if (error) throw error;
+        }
         
         alert('删除成功！');
         selectedItems.clear();
@@ -586,94 +604,4 @@
       document.getElementById('detailTitle').innerText = item.item_name;
       document.getElementById('detail-content').innerHTML = `
         <p style="margin-bottom:10px;"><strong>描述：</strong>${item.description || '无'}</p>
-        ${item.image_url ? `<img src="${item.image_url}" style="width:100%; border-radius:12px; margin-top:10px;">` : ''}
-      `;
-      detailModalOverlay.style.display = 'flex';
-
-      if (currentUser && currentUser.id !== item.user_id) {
-        chatArea.style.display = 'block';
-        currentChatItemId = item.id;
-        currentReceiverId = item.user_id;
-        loadChatHistory();
-        setupRealtimeChat();
-      } else {
-        chatArea.style.display = 'none';
-      }
-    }
-
-    async function loadChatHistory() {
-      chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
-      const { data, error } = await supabaseClient
-        .from('messages')
-        .select('*')
-        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${currentReceiverId}),and(sender_id.eq.${currentReceiverId},receiver_id.eq.${currentUser.id})`)
-        .eq('item_id', currentChatItemId)
-        .order('created_at', { ascending: true });
-
-      if (error) { console.error(error); return; }
-      
-      chatMessages.innerHTML = '';
-      if (data.length === 0) {
-        chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录，发个消息打个招呼吧～</div>';
-      } else {
-        data.forEach(msg => appendMessage(msg));
-      }
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
-
-    function appendMessage(msg) {
-      const div = document.createElement('div');
-      div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
-      div.innerText = msg.content;
-      chatMessages.appendChild(div);
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
-
-    document.getElementById('sendChatBtn').onclick = async () => {
-      const content = chatInput.value.trim();
-      if (!content) return;
-      chatInput.value = '';
-      const { error } = await supabaseClient.from('messages').insert({
-        sender_id: currentUser.id,
-        receiver_id: currentReceiverId,
-        item_id: currentChatItemId,
-        content: content
-      });
-      if (error) alert(translateError(error.message));
-    };
-
-    function setupRealtimeChat() {
-      if (chatSubscription) supabaseClient.removeSubscription(chatSubscription);
-      chatSubscription = supabaseClient.channel('custom-all-channel')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-          const newMsg = payload.new;
-          if (newMsg.item_id === currentChatItemId && 
-             (newMsg.sender_id === currentUser.id || newMsg.sender_id === currentReceiverId)) {
-            appendMessage(newMsg);
-          }
-        })
-        .subscribe();
-    }
-
-    document.getElementById('closeDetailModal').onclick = () => {
-      detailModalOverlay.style.display = 'none';
-      if (chatSubscription) { supabaseClient.removeSubscription(chatSubscription); chatSubscription = null; }
-    };
-
-    // ============================================================
-    // 8. Tabs 切换
-    // ============================================================
-    document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
-    document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
-    document.getElementById('tab-mine').onclick = () => { currentTab = 'mine'; updateTabs(); fetchData(); };
-    
-    function updateTabs() {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(`tab-${currentTab}`).classList.add('active');
-    }
-
-    // 初始化
-    initUser();
-  </script>
-</body>
-</html>
+        ${item.image_url ? `<img src="${item.image_url}" style="width:100%;
