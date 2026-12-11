@@ -8,8 +8,8 @@
   <!-- 解决 favicon.ico 404 报错 -->
   <link rel="icon" href="data:,">
 
-  <!-- 引入 Supabase -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+  <!-- 💡 本地引入 Supabase（请确保你仓库里有 supabase.js 这个文件） -->
+  <script src="supabase.js"></script>
   
   <style>
     /* ===== 全局重置与变量 ===== */
@@ -191,7 +191,7 @@
 
   <script>
     // ============================================================
-    // 1. 初始化 Supabase
+    // 1. 初始化 Supabase (如果是本地引入，直接 new 即可)
     // ============================================================
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
