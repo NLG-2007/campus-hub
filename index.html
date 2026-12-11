@@ -6,7 +6,6 @@
   <title>校园云平台 - 安全交易与失物招领</title>
   
   <link rel="icon" href="data:,">
-  <!-- 本地引入 Supabase -->
   <script src="supabase.js"></script>
   
   <style>
@@ -15,6 +14,7 @@
       --primary-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
       --lost-gradient: linear-gradient(135deg, #f59e0b, #ef4444);
       --trade-gradient: linear-gradient(135deg, #10b981, #3b82f6);
+      --gossip-gradient: linear-gradient(135deg, #ec4899, #f43f5e);
       --bg-color: #f8fafc;
       --text-main: #1e293b;
       --text-muted: #64748b;
@@ -27,15 +27,11 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; -webkit-font-smoothing: antialiased; }
     .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
     
-    /* 头部与搜索 */
+    /* 头部 */
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 24px; gap: 16px; }
     .logo h1 { font-size: 32px; font-weight: 800; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .header-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-    .search-box { display: flex; align-items: center; background: white; border-radius: 30px; padding: 6px 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03); border: 1px solid #e2e8f0; }
-    .search-box input { border: none; outline: none; padding: 8px 0; font-size: 15px; width: 180px; background: transparent; }
-    .search-box button { background: none; border: none; font-size: 18px; cursor: pointer; color: #6366f1; }
     
-    /* 认证按钮 */
     #auth-area .auth-btn { padding: 10px 24px; border-radius: 30px; border: none; background: var(--primary-gradient); color: white; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3); }
     #auth-area .user-info { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 12px; background: white; padding: 6px 6px 6px 20px; border-radius: 30px; box-shadow: var(--card-shadow); }
     #auth-area .user-info button { padding: 6px 16px; border-radius: 20px; border: none; background: #fee2e2; color: #ef4444; cursor: pointer; font-weight: 600; }
@@ -46,19 +42,14 @@
     .tab-btn:hover { transform: translateY(-2px); }
     .tab-btn.active#tab-lost { background: var(--lost-gradient); color: white; }
     .tab-btn.active#tab-trade { background: var(--trade-gradient); color: white; }
+    .tab-btn.active#tab-gossip { background: var(--gossip-gradient); color: white; }
     .tab-btn.active#tab-mine { background: var(--primary-gradient); color: white; }
     
     .publish-area { text-align: center; margin-bottom: 24px; display: flex; justify-content: center; gap: 16px; }
     .publish-btn { padding: 14px 40px; background: white; border: 2px dashed #a78bfa; border-radius: 30px; font-size: 16px; color: #8b5cf6; font-weight: 700; cursor: pointer; transition: 0.3s; }
     .publish-btn:hover { background: #f5f3ff; transform: translateY(-2px); }
 
-    /* 批量控制栏 */
-    #batch-controls { display: none; justify-content: center; margin-bottom: 20px; gap: 16px; }
-    .batch-btn { padding: 10px 24px; background: white; border: 1px solid #fca5a5; color: #ef4444; border-radius: 30px; cursor: pointer; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.02); transition: 0.2s; }
-    .batch-btn:hover { background: #fef2f2; }
-    .batch-btn.active { background: #ef4444; color: white; border-color: #ef4444; }
-
-    /* 卡片网格 */
+    /* 卡片网格 (二手/失物) */
     .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
     .card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); transition: 0.3s; cursor: pointer; border: 1px solid rgba(0,0,0,0.02); display: flex; flex-direction: column; position: relative; }
     .card:hover { transform: translateY(-6px); box-shadow: var(--card-hover-shadow); }
@@ -68,21 +59,18 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
-    /* 勾选框 */
-    .card-checkbox { position: absolute; top: 12px; left: 12px; width: 24px; height: 24px; z-index: 10; cursor: pointer; accent-color: #8b5cf6; display: none; }
-    .batch-mode .card-checkbox { display: block; }
-    .batch-mode .card { user-select: none; }
-    .batch-mode .card.selected { border: 2px solid #8b5cf6; box-shadow: var(--card-hover-shadow); }
-    
-    /* 浮动批量操作栏 */
-    #batch-action-bar { display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.95); color: white; padding: 14px 28px; border-radius: 40px; z-index: 999; align-items: center; gap: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); backdrop-filter: blur(8px); }
-    #batch-action-bar span { font-size: 15px; }
-    #batch-action-bar button { padding: 10px 20px; border-radius: 30px; border: none; cursor: pointer; font-weight: bold; font-size: 14px; }
-    #batchDeleteBtn { background: #ef4444; color: white; }
-    #batchDeleteBtn:hover { background: #dc2626; }
-    #batchCancelBtn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
+    /* 八卦区专属样式 */
+    .gossip-container { max-width: 800px; margin: 0 auto; background: white; border-radius: 20px; padding: 24px; box-shadow: var(--card-shadow); }
+    .gossip-input-area { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .gossip-input-area textarea { width: 100%; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; resize: none; font-family: inherit; font-size: 15px; outline: none; background: #f8fafc; transition: 0.2s; }
+    .gossip-input-area textarea:focus { border-color: #f43f5e; background: white; }
+    .gossip-input-area button { align-self: flex-end; padding: 10px 24px; background: var(--gossip-gradient); color: white; border: none; border-radius: 20px; font-weight: 600; cursor: pointer; }
+    .gossip-list { display: flex; flex-direction: column; gap: 16px; }
+    .gossip-item { background: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; }
+    .gossip-header { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; margin-bottom: 8px; }
+    .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; }
 
-    /* 弹窗通用 */
+    /* 弹窗 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
     .modal { background: white; border-radius: 24px; padding: 32px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; position: relative; }
     .close-btn { position: absolute; top: 16px; right: 20px; background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
@@ -92,10 +80,9 @@
     .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: var(--radius-md); font-size: 15px; }
     .submit-btn { width: 100%; padding: 14px; background: var(--primary-gradient); border: none; border-radius: var(--radius-md); color: white; font-size: 16px; font-weight: 700; cursor: pointer; }
     
-    /* 图片预览 */
     .img-preview { width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; margin-top: 10px; display: none; background: #f1f5f9; }
 
-    /* 私聊聊天框样式 */
+    /* 私聊 */
     .chat-box { height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 12px; }
     .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; }
     .chat-msg.me { align-self: flex-end; background: #8b5cf6; color: white; border-bottom-right-radius: 2px; }
@@ -105,7 +92,6 @@
     .chat-input-area button { padding: 0 20px; background: var(--primary-gradient); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
 
-    /* 加载状态 */
     #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
   </style>
@@ -115,10 +101,6 @@
     <div class="header">
       <div class="logo"><h1>🏫 校园安全枢纽</h1></div>
       <div class="header-right">
-        <div class="search-box" id="searchBox">
-          <input type="text" id="searchInput" placeholder="搜索...">
-          <button id="searchBtn">🔍</button>
-        </div>
         <div id="auth-area"><span id="auth-status"></span></div>
       </div>
     </div>
@@ -126,16 +108,12 @@
     <div class="tabs">
       <button class="tab-btn active" id="tab-lost">🔍 失物招领</button>
       <button class="tab-btn" id="tab-trade">💸 二手交易</button>
+      <button class="tab-btn" id="tab-gossip">💬 八卦闲聊</button>
       <button class="tab-btn" id="tab-mine">📂 我的发布</button>
     </div>
 
-    <div class="publish-area">
+    <div class="publish-area" id="publish-area">
       <button class="publish-btn" id="publishBtn">✚ 发布信息</button>
-    </div>
-
-    <!-- 批量控制栏 (仅在我的发布显示) -->
-    <div id="batch-controls">
-      <button class="batch-btn" id="toggleBatchModeBtn">批量选择</button>
     </div>
 
     <div id="data-container"></div>
@@ -165,7 +143,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label>详细描述（失物请务必隐藏关键特征防冒领）</label>
+          <label>详细描述</label>
           <textarea id="itemDesc" rows="3" required placeholder="描述一下物品..."></textarea>
         </div>
         <div class="form-group">
@@ -218,13 +196,6 @@
     </div>
   </div>
 
-  <!-- 浮动批量操作栏 -->
-  <div id="batch-action-bar">
-    <span>已选择 <strong id="selected-count" style="color:#fbbf24; font-size:18px; margin:0 4px;">0</strong> 项</span>
-    <button id="batchDeleteBtn">删除选中</button>
-    <button id="batchCancelBtn">取消</button>
-  </div>
-
   <script>
     // ============================================================
     // 1. 初始化 Supabase
@@ -237,16 +208,14 @@
     // 2. 全局状态与工具函数
     // ============================================================
     let currentUser = null;
-    let currentTab = 'lost';
+    let currentTab = 'lost'; // 'lost', 'trade', 'gossip', 'mine'
     let allItems = [];
     let isLoginMode = true;
     
+    // 私聊相关
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
-
-    let isBatchMode = false;
-    let selectedItems = new Set();
 
     // DOM 引用
     const dataContainer = document.getElementById('data-container');
@@ -258,20 +227,14 @@
     const chatInput = document.getElementById('chatInput');
     const modalOverlay = document.getElementById('modalOverlay');
     const publishForm = document.getElementById('publishForm');
-    const batchControls = document.getElementById('batch-controls');
-    const batchActionBar = document.getElementById('batch-action-bar');
-    const selectedCountEl = document.getElementById('selected-count');
-    const toggleBatchModeBtn = document.getElementById('toggleBatchModeBtn');
+    const publishArea = document.getElementById('publish-area');
 
     function translateError(errorMsg) {
       const msg = errorMsg.toLowerCase();
       if (msg.includes('null value') || msg.includes('not-null constraint')) {
         const colMatch = errorMsg.match(/column "(.*?)"/);
-        const col = colMatch ? colMatch[1] : '未知';
-        return `发布失败：数据库提示 [${col}] 字段不能为空。请检查是否漏填，或去 Supabase 解除限制。`;
+        return `发布失败：数据库提示 [${colMatch ? colMatch[1] : '未知'}] 字段不能为空。`;
       }
-      if (msg.includes('invalid input syntax')) return `格式错误。`;
-      if (msg.includes('violates foreign key constraint')) return `关联的用户信息不存在，请重新登录。`;
       if (msg.includes('jwt expired')) return `登录已过期，请刷新页面重新登录。`;
       if (msg.includes('failed to fetch')) return `网络连接失败。`;
       return `操作失败：${errorMsg}`;
@@ -331,39 +294,43 @@
     // 4. 数据渲染与获取
     // ============================================================
     async function fetchData() {
-      if (currentTab === 'mine' && !currentUser) {
-        dataContainer.innerHTML = '';
-        emptyState.style.display = 'block';
-        emptyState.innerText = '请先登录 🙋';
-        batchControls.style.display = 'none';
-        return;
-      }
-      
       loadingEl.style.display = 'block';
       emptyState.style.display = 'none';
       dataContainer.innerHTML = '';
       
-      if (currentTab === 'mine') {
-        const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
-        const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
-        let merged = [
-          ...(res1.data||[]).map(d => ({...d, _table: 'lost_found'})), 
-          ...(res2.data||[]).map(d => ({...d, _table: 'second_hand'}))
-        ];
-        allItems = merged.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-        batchControls.style.display = 'flex';
-      } else {
-        const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
-        const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
-        if (error) { alert(translateError(error.message)); loadingEl.style.display = 'none'; return; }
-        allItems = data || [];
-        batchControls.style.display = 'none';
-        isBatchMode = false;
-        updateBatchUI();
-      }
+      // 显示/隐藏发布按钮
+      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine') ? 'none' : 'flex';
       
-      renderCards();
-      loadingEl.style.display = 'none';
+      try {
+        if (currentTab === 'gossip') {
+          await renderGossip();
+        } else if (currentTab === 'mine') {
+          if (!currentUser) {
+            dataContainer.innerHTML = '';
+            emptyState.style.display = 'block';
+            emptyState.innerText = '请先登录 🙋';
+            return;
+          }
+          const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
+          const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
+          let merged = [
+            ...(res1.data||[]).map(d => ({...d, _table: 'lost_found'})), 
+            ...(res2.data||[]).map(d => ({...d, _table: 'second_hand'}))
+          ];
+          allItems = merged.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+          renderCards();
+        } else {
+          const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
+          const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
+          if (error) throw error;
+          allItems = data || [];
+          renderCards();
+        }
+      } catch (err) {
+        alert(translateError(err.message));
+      } finally {
+        loadingEl.style.display = 'none';
+      }
     }
 
     function renderCards() {
@@ -377,53 +344,30 @@
       
       const grid = document.createElement('div');
       grid.className = 'cards-grid';
-      if (currentTab === 'mine' && isBatchMode) grid.classList.add('batch-mode');
       
       allItems.forEach(item => {
         const card = document.createElement('div');
         card.className = 'card';
-        
-        if (currentTab === 'mine' && isBatchMode) {
-          const itemKey = `${item._table}:${item.id}`;
-          if (selectedItems.has(itemKey)) card.classList.add('selected');
-          
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.className = 'card-checkbox';
-          cb.checked = selectedItems.has(itemKey);
-          cb.onclick = (e) => {
-            e.stopPropagation();
-            if (cb.checked) selectedItems.add(itemKey);
-            else selectedItems.delete(itemKey);
-            card.classList.toggle('selected', cb.checked);
-            updateBatchUI();
-          };
-          card.appendChild(cb);
-        }
-        
         card.innerHTML += `
           <img class="card-img" src="${item.image_url || 'https://via.placeholder.com/300x160?text=暂无图片'}" loading="lazy">
           <div class="card-body">
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
-            <div class="card-seller">👤 发布者: 我</div>
+            <div class="card-seller">👤 发布者 ID: ${item.user_id ? item.user_id.slice(0,6) : '未知'}</div>
           </div>
         `;
 
-        // 单条删除按钮（仅在“我的发布”且非批量模式时显示）
-        if (currentTab === 'mine' && !isBatchMode) {
+        // 单条删除按钮（仅在“我的发布”页面）
+        if (currentTab === 'mine') {
           const delBtn = document.createElement('button');
           delBtn.innerText = '删除';
-          delBtn.style.cssText = 'margin: 0 16px 16px; padding: 8px; background: #fee2e2; color: #ef4444; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; transition: 0.2s;';
-          delBtn.onmouseover = () => delBtn.style.background = '#fca5a5';
-          delBtn.onmouseout = () => delBtn.style.background = '#fee2e2';
+          delBtn.style.cssText = 'margin: 0 16px 16px; padding: 8px; background: #fee2e2; color: #ef4444; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;';
           delBtn.onclick = async (e) => {
             e.stopPropagation();
             if (!confirm('确定要删除这条发布吗？')) return;
             try {
               const { error } = await supabaseClient.from(item._table).delete().eq('id', item.id);
               if (error) throw error;
-              alert('删除成功');
               fetchData();
             } catch (err) {
               alert(translateError(err.message));
@@ -432,21 +376,84 @@
           card.appendChild(delBtn);
         }
         
-        card.onclick = () => {
-          if (isBatchMode && currentTab === 'mine') {
-            const cb = card.querySelector('.card-checkbox');
-            if(cb) cb.click();
-          } else {
-            openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
-          }
-        };
+        card.onclick = () => openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
         grid.appendChild(card);
       });
       dataContainer.appendChild(grid);
     }
 
     // ============================================================
-    // 5. 发布功能 (含本地图片上传)
+    // 5. 八卦闲聊区渲染与操作
+    // ============================================================
+    async function renderGossip() {
+      dataContainer.innerHTML = '<div class="gossip-container"><div style="text-align:center; color:#94a3b8;">加载中...</div></div>';
+      
+      const { data, error } = await supabaseClient.from('gossip').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+
+      const container = document.createElement('div');
+      container.className = 'gossip-container';
+
+      // 输入区
+      container.innerHTML = `
+        <div class="gossip-input-area">
+          <textarea id="gossipInput" rows="3" placeholder="今天有什么八卦？或者想吐槽点什么..."></textarea>
+          <button id="sendGossipBtn">发布八卦</button>
+        </div>
+        <div class="gossip-list" id="gossipList"></div>
+      `;
+      dataContainer.innerHTML = '';
+      dataContainer.appendChild(container);
+
+      const list = document.getElementById('gossipList');
+      if (data.length === 0) {
+        list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">这里静悄悄的，抢个沙发吧～</div>';
+      } else {
+        data.forEach(msg => {
+          const item = document.createElement('div');
+          item.className = 'gossip-item';
+          // 格式化时间
+          const time = new Date(msg.created_at).toLocaleString('zh-CN', {hour12: false});
+          item.innerHTML = `
+            <div class="gossip-header">
+              <span>👤 ${msg.user_email ? msg.user_email.split('@')[0] : '匿名用户'}</span>
+              <span>${time}</span>
+            </div>
+            <div class="gossip-content">${msg.content}</div>
+          `;
+          list.appendChild(item);
+        });
+      }
+
+      // 绑定发布事件
+      document.getElementById('sendGossipBtn').onclick = async () => {
+        if (!currentUser) { alert('请先登录再发言！'); return; }
+        const input = document.getElementById('gossipInput');
+        const content = input.value.trim();
+        if (!content) return;
+        
+        const btn = document.getElementById('sendGossipBtn');
+        btn.innerText = '发送中...';
+        btn.disabled = true;
+
+        try {
+          const { error } = await supabaseClient.from('gossip').insert([{
+            user_id: currentUser.id,
+            user_email: currentUser.email,
+            content: content
+          }]);
+          if (error) throw error;
+          fetchData(); // 刷新列表
+        } catch (err) {
+          alert(translateError(err.message));
+          btn.innerText = '发布八卦';
+          btn.disabled = false;
+        }
+      };
+    }
+
+    // ============================================================
+    // 6. 发布功能 (二手/失物)
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
@@ -493,12 +500,8 @@
         if (file) {
           const fileExt = file.name.split('.').pop();
           const fileName = `${currentUser.id}-${Date.now()}.${fileExt}`;
-          
-          const { data: uploadData, error: uploadError } = await supabaseClient.storage
-            .from('images').upload(fileName, file);
-          
+          const { error: uploadError } = await supabaseClient.storage.from('images').upload(fileName, file);
           if (uploadError) throw uploadError;
-          
           const { data: { publicUrl } } = supabaseClient.storage.from('images').getPublicUrl(fileName);
           imageUrl = publicUrl;
         }
@@ -527,73 +530,6 @@
       } finally {
         btn.innerText = '提交发布';
         btn.disabled = false;
-      }
-    };
-
-    // ============================================================
-    // 6. 批量删除功能
-    // ============================================================
-    toggleBatchModeBtn.onclick = () => {
-      isBatchMode = !isBatchMode;
-      selectedItems.clear();
-      updateBatchUI();
-      renderCards();
-    };
-
-    function updateBatchUI() {
-      if (isBatchMode) {
-        toggleBatchModeBtn.innerText = '退出批量模式';
-        toggleBatchModeBtn.classList.add('active');
-        batchActionBar.style.display = 'flex';
-      } else {
-        toggleBatchModeBtn.innerText = '批量选择';
-        toggleBatchModeBtn.classList.remove('active');
-        batchActionBar.style.display = 'none';
-      }
-      selectedCountEl.innerText = selectedItems.size;
-    }
-
-    document.getElementById('batchCancelBtn').onclick = () => {
-      isBatchMode = false;
-      selectedItems.clear();
-      updateBatchUI();
-      renderCards();
-    };
-
-    document.getElementById('batchDeleteBtn').onclick = async () => {
-      if (selectedItems.size === 0) return;
-      if (!confirm(`确定要永久删除选中的 ${selectedItems.size} 条信息吗？`)) return;
-      
-      loadingEl.style.display = 'block';
-      loadingEl.innerText = '⏳ 正在删除...';
-
-      try {
-        const lostIds = [];
-        const tradeIds = [];
-        
-        selectedItems.forEach(key => {
-          const [table, id] = key.split(':');
-          if (table === 'lost_found') lostIds.push(id);
-          else if (table === 'second_hand') tradeIds.push(id);
-        });
-
-        if (lostIds.length > 0) {
-          const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
-          if (error) throw error;
-        }
-        if (tradeIds.length > 0) {
-          const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
-          if (error) throw error;
-        }
-        
-        alert('删除成功！');
-        selectedItems.clear();
-        isBatchMode = false;
-        updateBatchUI();
-        fetchData();
-      } catch (err) {
-        alert(translateError(err.message));
-        loadingEl.style.display = 'none';
       }
     };
 
@@ -683,6 +619,7 @@
     // ============================================================
     document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
     document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
+    document.getElementById('tab-gossip').onclick = () => { currentTab = 'gossip'; updateTabs(); fetchData(); };
     document.getElementById('tab-mine').onclick = () => { currentTab = 'mine'; updateTabs(); fetchData(); };
     
     function updateTabs() {
