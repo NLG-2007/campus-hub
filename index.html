@@ -5,10 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>校园云平台 - 安全交易与失物招领</title>
   
-  <!-- 解决 favicon.ico 404 报错 -->
   <link rel="icon" href="data:,">
-
-  <!-- 💡 本地引入 Supabase（请确保你仓库里有 supabase.js 这个文件） -->
+  <!-- 本地引入 Supabase -->
   <script src="supabase.js"></script>
   
   <style>
@@ -50,9 +48,15 @@
     .tab-btn.active#tab-trade { background: var(--trade-gradient); color: white; }
     .tab-btn.active#tab-mine { background: var(--primary-gradient); color: white; }
     
-    .publish-area { text-align: center; margin-bottom: 24px; }
+    .publish-area { text-align: center; margin-bottom: 24px; display: flex; justify-content: center; gap: 16px; }
     .publish-btn { padding: 14px 40px; background: white; border: 2px dashed #a78bfa; border-radius: 30px; font-size: 16px; color: #8b5cf6; font-weight: 700; cursor: pointer; transition: 0.3s; }
     .publish-btn:hover { background: #f5f3ff; transform: translateY(-2px); }
+
+    /* 批量控制栏 */
+    #batch-controls { display: none; justify-content: center; margin-bottom: 20px; gap: 16px; }
+    .batch-btn { padding: 10px 24px; background: white; border: 1px solid #fca5a5; color: #ef4444; border-radius: 30px; cursor: pointer; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.02); transition: 0.2s; }
+    .batch-btn:hover { background: #fef2f2; }
+    .batch-btn.active { background: #ef4444; color: white; border-color: #ef4444; }
 
     /* 卡片网格 */
     .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
@@ -64,6 +68,20 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
+    /* 勾选框 */
+    .card-checkbox { position: absolute; top: 12px; left: 12px; width: 24px; height: 24px; z-index: 10; cursor: pointer; accent-color: #8b5cf6; display: none; }
+    .batch-mode .card-checkbox { display: block; }
+    .batch-mode .card { user-select: none; }
+    .batch-mode .card.selected { border: 2px solid #8b5cf6; box-shadow: var(--card-hover-shadow); }
+    
+    /* 浮动批量操作栏 */
+    #batch-action-bar { display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: rgba(30, 41, 59, 0.95); color: white; padding: 14px 28px; border-radius: 40px; z-index: 999; align-items: center; gap: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); backdrop-filter: blur(8px); }
+    #batch-action-bar span { font-size: 15px; }
+    #batch-action-bar button { padding: 10px 20px; border-radius: 30px; border: none; cursor: pointer; font-weight: bold; font-size: 14px; }
+    #batchDeleteBtn { background: #ef4444; color: white; }
+    #batchDeleteBtn:hover { background: #dc2626; }
+    #batchCancelBtn { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
+
     /* 弹窗通用 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
     .modal { background: white; border-radius: 24px; padding: 32px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; position: relative; }
@@ -73,6 +91,9 @@
     .form-group label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; }
     .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: var(--radius-md); font-size: 15px; }
     .submit-btn { width: 100%; padding: 14px; background: var(--primary-gradient); border: none; border-radius: var(--radius-md); color: white; font-size: 16px; font-weight: 700; cursor: pointer; }
+    
+    /* 图片预览 */
+    .img-preview { width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; margin-top: 10px; display: none; background: #f1f5f9; }
 
     /* 私聊聊天框样式 */
     .chat-box { height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 12px; }
@@ -108,7 +129,15 @@
       <button class="tab-btn" id="tab-mine">📂 我的发布</button>
     </div>
 
-    <div class="publish-area"><button class="publish-btn" id="publishBtn">✚ 发布信息</button></div>
+    <div class="publish-area">
+      <button class="publish-btn" id="publishBtn">✚ 发布信息</button>
+    </div>
+
+    <!-- 批量控制栏 (仅在我的发布显示) -->
+    <div id="batch-controls">
+      <button class="batch-btn" id="toggleBatchModeBtn">批量选择</button>
+    </div>
+
     <div id="data-container"></div>
     <div id="loading">⏳ 加载中...</div>
     <div id="empty-state">📭 这里空荡荡的，快去发布一条吧～</div>
@@ -140,8 +169,9 @@
           <textarea id="itemDesc" rows="3" required placeholder="描述一下物品..."></textarea>
         </div>
         <div class="form-group">
-          <label>图片链接（可选）</label>
-          <input type="url" id="itemImage" placeholder="https://...">
+          <label>上传图片（可选，限制 2MB 以内）</label>
+          <input type="file" id="itemImageFile" accept="image/*">
+          <img id="imagePreview" class="img-preview">
         </div>
         <button type="submit" class="submit-btn" id="publishSubmitBtn">提交发布</button>
       </form>
@@ -155,7 +185,6 @@
       <h2 id="detailTitle" style="text-align:center; margin-bottom:16px;">详情</h2>
       <div id="detail-content" style="margin-bottom: 20px;"></div>
       
-      <!-- 私聊区域 -->
       <div id="chat-area" style="display:none;">
         <div class="warn-banner">⚠️ 平台提醒：请当面验货，切勿提前转账交定金！</div>
         <div class="chat-box" id="chatMessages"></div>
@@ -167,7 +196,7 @@
     </div>
   </div>
 
-  <!-- 登录/注册弹窗 -->
+  <!-- 登录弹窗 -->
   <div class="modal-overlay" id="authModalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeAuthModal">&times;</button>
@@ -189,24 +218,37 @@
     </div>
   </div>
 
+  <!-- 浮动批量操作栏 -->
+  <div id="batch-action-bar">
+    <span>已选择 <strong id="selected-count" style="color:#fbbf24; font-size:18px; margin:0 4px;">0</strong> 项</span>
+    <button id="batchDeleteBtn">删除选中</button>
+    <button id="batchCancelBtn">取消</button>
+  </div>
+
   <script>
     // ============================================================
-    // 1. 初始化 Supabase (如果是本地引入，直接 new 即可)
+    // 1. 初始化 Supabase
     // ============================================================
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // ============================================================
-    // 2. 全局状态与工具函数 (翻译报错)
+    // 2. 全局状态与工具函数
     // ============================================================
     let currentUser = null;
     let currentTab = 'lost';
     let allItems = [];
     let isLoginMode = true;
+    
+    // 私聊相关
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
+
+    // 批量删除相关
+    let isBatchMode = false;
+    let selectedItems = new Set(); // 存放选中项的 "表名:id" 字符串
 
     // DOM 引用
     const dataContainer = document.getElementById('data-container');
@@ -218,6 +260,10 @@
     const chatInput = document.getElementById('chatInput');
     const modalOverlay = document.getElementById('modalOverlay');
     const publishForm = document.getElementById('publishForm');
+    const batchControls = document.getElementById('batch-controls');
+    const batchActionBar = document.getElementById('batch-action-bar');
+    const selectedCountEl = document.getElementById('selected-count');
+    const toggleBatchModeBtn = document.getElementById('toggleBatchModeBtn');
 
     // 💡 翻译工具：把 Supabase 的英文报错变成中文
     function translateError(errorMsg) {
@@ -225,21 +271,13 @@
       if (msg.includes('null value') || msg.includes('not-null constraint')) {
         const colMatch = errorMsg.match(/column "(.*?)"/);
         const col = colMatch ? colMatch[1] : '未知';
-        return `发布失败：数据库提示 [${col}] 字段不能为空。请检查是否漏填，或去 Supabase 数据库解除必填限制。`;
+        return `发布失败：数据库提示 [${col}] 字段不能为空。请检查是否漏填，或去 Supabase 解除限制。`;
       }
-      if (msg.includes('invalid input syntax')) {
-        return `发布失败：数据格式错误（比如把价格填成了文字）。`;
-      }
-      if (msg.includes('violates foreign key constraint')) {
-        return `发布失败：关联的用户信息不存在，请重新登录。`;
-      }
-      if (msg.includes('jwt expired')) {
-        return `登录已过期，请刷新页面重新登录。`;
-      }
-      if (msg.includes('failed to fetch')) {
-        return `网络连接失败，请检查网络或科学上网环境。`;
-      }
-      return `操作失败：${errorMsg} (请联系管理员)`;
+      if (msg.includes('invalid input syntax')) return `格式错误（比如把价格填成了文字）。`;
+      if (msg.includes('violates foreign key constraint')) return `关联的用户信息不存在，请重新登录。`;
+      if (msg.includes('jwt expired')) return `登录已过期，请刷新页面重新登录。`;
+      if (msg.includes('failed to fetch')) return `网络连接失败，请检查网络。`;
+      return `操作失败：${errorMsg}`;
     }
 
     // ============================================================
@@ -293,7 +331,7 @@
     document.getElementById('closeAuthModal').onclick = () => document.getElementById('authModalOverlay').style.display = 'none';
 
     // ============================================================
-    // 4. 数据渲染与获取
+    // 4. 数据渲染与获取 (包含批量删除UI)
     // ============================================================
     async function fetchData() {
       if (currentTab === 'mine' && !currentUser) {
@@ -307,17 +345,23 @@
       emptyState.style.display = 'none';
       dataContainer.innerHTML = '';
       
-      let query;
       if (currentTab === 'mine') {
         const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
         const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
-        let merged = [...(res1.data||[]), ...(res2.data||[])];
+        let merged = [
+          ...(res1.data||[]).map(d => ({...d, _table: 'lost_found'})), 
+          ...(res2.data||[]).map(d => ({...d, _table: 'second_hand'}))
+        ];
         allItems = merged.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+        batchControls.style.display = 'flex'; // 显示批量按钮
       } else {
         const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
         const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
         if (error) { alert(translateError(error.message)); loadingEl.style.display = 'none'; return; }
         allItems = data || [];
+        batchControls.style.display = 'none'; // 隐藏批量按钮
+        isBatchMode = false;
+        updateBatchUI();
       }
       
       renderCards();
@@ -335,11 +379,29 @@
       
       const grid = document.createElement('div');
       grid.className = 'cards-grid';
+      if (currentTab === 'mine' && isBatchMode) grid.classList.add('batch-mode');
       
       allItems.forEach(item => {
         const card = document.createElement('div');
         card.className = 'card';
-        // 注意：这里的 image_url 判空也已经处理了
+        if (currentTab === 'mine' && isBatchMode) {
+          const itemKey = `${item._table}:${item.id}`;
+          if (selectedItems.has(itemKey)) card.classList.add('selected');
+          
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'card-checkbox';
+          cb.checked = selectedItems.has(itemKey);
+          cb.onclick = (e) => {
+            e.stopPropagation();
+            if (cb.checked) selectedItems.add(itemKey);
+            else selectedItems.delete(itemKey);
+            card.classList.toggle('selected', cb.checked);
+            updateBatchUI();
+          };
+          card.appendChild(cb);
+        }
+        
         card.innerHTML += `
           <img class="card-img" src="${item.image_url || 'https://via.placeholder.com/300x160?text=暂无图片'}" loading="lazy">
           <div class="card-body">
@@ -349,65 +411,176 @@
           </div>
         `;
         
-        card.onclick = () => openDetailModal(item, currentTab === 'lost' ? 'lost_found' : 'second_hand');
+        card.onclick = () => {
+          if (isBatchMode && currentTab === 'mine') {
+            const cb = card.querySelector('.card-checkbox');
+            cb.click();
+          } else {
+            openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
+          }
+        };
         grid.appendChild(card);
       });
       dataContainer.appendChild(grid);
     }
 
     // ============================================================
-    // 5. 发布功能 (核心防错优化)
+    // 5. 发布功能 (支持本地图片上传)
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
       modalOverlay.style.display = 'flex';
       publishForm.reset();
       updatePublishFormType();
+      document.getElementById('imagePreview').style.display = 'none';
+      document.getElementById('imagePreview').src = '';
     };
 
     document.getElementById('closeModal').onclick = () => modalOverlay.style.display = 'none';
-
     document.getElementById('itemType').onchange = updatePublishFormType;
     function updatePublishFormType() {
       const type = document.getElementById('itemType').value;
       document.getElementById('priceGroup').style.display = type === 'trade' ? 'block' : 'none';
     }
 
+    // 图片预览功能
+    document.getElementById('itemImageFile').onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) { alert('图片不能超过 2MB'); e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const preview = document.getElementById('imagePreview');
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
     publishForm.onsubmit = async (e) => {
       e.preventDefault();
-      const type = document.getElementById('itemType').value;
-      const table = type === 'lost' ? 'lost_found' : 'second_hand';
-      
-      // 强制处理数据，绝对不把 null 传给数据库
-      const imageVal = document.getElementById('itemImage').value.trim();
-      
-      const payload = {
-        user_id: currentUser.id,
-        item_name: document.getElementById('itemName').value.trim(),
-        description: document.getElementById('itemDesc').value.trim(),
-        image_url: imageVal !== '' ? imageVal : "https://via.placeholder.com/300x160?text=无图", // 兜底
-      };
+      const btn = document.getElementById('publishSubmitBtn');
+      btn.innerText = '发布中...';
+      btn.disabled = true;
 
-      if (type === 'trade') {
-        const priceVal = parseFloat(document.getElementById('itemPrice').value);
-        payload.price = isNaN(priceVal) ? 0 : priceVal; 
-        payload.category = '其他'; // 兜底之前的分类报错
-      }
+      try {
+        const type = document.getElementById('itemType').value;
+        const table = type === 'lost' ? 'lost_found' : 'second_hand';
+        let imageUrl = "https://via.placeholder.com/300x160?text=无图";
 
-      const { error } = await supabaseClient.from(table).insert([payload]);
-      
-      if (error) { 
-        // 用翻译函数报错
-        alert(translateError(error.message)); 
-      } else { 
+        // 1. 上传图片到 Supabase Storage
+        const file = document.getElementById('itemImageFile').files[0];
+        if (file) {
+          const fileExt = file.name.split('.').pop();
+          const fileName = `${currentUser.id}-${Date.now()}.${fileExt}`;
+          
+          const { data: uploadData, error: uploadError } = await supabaseClient.storage
+            .from('images')
+            .upload(fileName, file);
+          
+          if (uploadError) throw uploadError;
+          
+          const { data: { publicUrl } } = supabaseClient.storage
+            .from('images')
+            .getPublicUrl(fileName);
+            
+          imageUrl = publicUrl;
+        }
+
+        // 2. 插入数据到数据库
+        const payload = {
+          user_id: currentUser.id,
+          item_name: document.getElementById('itemName').value.trim(),
+          description: document.getElementById('itemDesc').value.trim(),
+          image_url: imageUrl,
+        };
+
+        if (type === 'trade') {
+          const priceVal = parseFloat(document.getElementById('itemPrice').value);
+          payload.price = isNaN(priceVal) ? 0 : priceVal; 
+          payload.category = '其他';
+        }
+
+        const { error } = await supabaseClient.from(table).insert([payload]);
+        if (error) throw error;
+        
         alert('发布成功！'); 
         modalOverlay.style.display = 'none'; 
         fetchData(); 
+      } catch (err) {
+        alert(translateError(err.message));
+      } finally {
+        btn.innerText = '提交发布';
+        btn.disabled = false;
       }
     };
 
     // ============================================================
-    // 6. 私聊与详情逻辑
+    // 6. 批量删除功能
+    // ============================================================
+    toggleBatchModeBtn.onclick = () => {
+      isBatchMode = !isBatchMode;
+      selectedItems.clear();
+      updateBatchUI();
+      renderCards();
+    };
+
+    function updateBatchUI() {
+      if (isBatchMode) {
+        toggleBatchModeBtn.innerText = '退出批量模式';
+        toggleBatchModeBtn.classList.add('active');
+        batchActionBar.style.display = 'flex';
+      } else {
+        toggleBatchModeBtn.innerText = '批量选择';
+        toggleBatchModeBtn.classList.remove('active');
+        batchActionBar.style.display = 'none';
+      }
+      selectedCountEl.innerText = selectedItems.size;
+    }
+
+    document.getElementById('batchCancelBtn').onclick = () => {
+      isBatchMode = false;
+      selectedItems.clear();
+      updateBatchUI();
+      renderCards();
+    };
+
+    document.getElementById('batchDeleteBtn').onclick = async () => {
+      if (selectedItems.size === 0) return;
+      if (!confirm(`确定要永久删除选中的 ${selectedItems.size} 条信息吗？`)) return;
+      
+      loadingEl.style.display = 'block';
+      loadingEl.innerText = '⏳ 正在删除...';
+
+      try {
+        const lostIds = [];
+        const tradeIds = [];
+        
+        // 分类准备要删除的ID
+        selectedItems.forEach(key => {
+          const [table, id] = key.split(':');
+          if (table === 'lost_found') lostIds.push(id);
+          else if (table === 'second_hand') tradeIds.push(id);
+        });
+
+        // 执行删除数据库记录
+        if (lostIds.length > 0) await supabaseClient.from('lost_found').delete().in('id', lostIds);
+        if (tradeIds.length > 0) await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+        
+        alert('删除成功！');
+        selectedItems.clear();
+        isBatchMode = false;
+        updateBatchUI();
+        fetchData();
+      } catch (err) {
+        alert(translateError(err.message));
+        loadingEl.style.display = 'none';
+      }
+    };
+
+    // ============================================================
+    // 7. 私聊与详情逻辑
     // ============================================================
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
@@ -417,7 +590,6 @@
       `;
       detailModalOverlay.style.display = 'flex';
 
-      // 如果当前用户不是发布者，且已登录，则显示私聊框
       if (currentUser && currentUser.id !== item.user_id) {
         chatArea.style.display = 'block';
         currentChatItemId = item.id;
@@ -489,7 +661,7 @@
     };
 
     // ============================================================
-    // 7. Tabs 切换
+    // 8. Tabs 切换
     // ============================================================
     document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
     document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
@@ -500,7 +672,7 @@
       document.getElementById(`tab-${currentTab}`).classList.add('active');
     }
 
-    // 页面加载时初始化
+    // 初始化
     initUser();
   </script>
 </body>
