@@ -13,6 +13,7 @@
       --lost-gradient: linear-gradient(135deg, #f59e0b, #ef4444);
       --trade-gradient: linear-gradient(135deg, #10b981, #3b82f6);
       --gossip-gradient: linear-gradient(135deg, #ec4899, #f43f5e);
+      --friend-gradient: linear-gradient(135deg, #0ea5e9, #3b82f6);
       --bg-color: #f8fafc;
       --text-main: #1e293b;
       --text-muted: #64748b;
@@ -40,12 +41,13 @@
     #auth-area .user-info .nickname { font-weight: 600; font-size: 14px; }
     #auth-area .user-info .email-sub { font-size: 11px; color: #94a3b8; }
     
-    .tabs { display: flex; justify-content: center; gap: 16px; margin: 20px 0 30px; flex-wrap: wrap; }
-    .tab-btn { padding: 12px 24px; border: none; background: white; border-radius: 30px; font-size: 15px; font-weight: 600; cursor: pointer; box-shadow: var(--card-shadow); color: var(--text-muted); transition: 0.3s; }
+    .tabs { display: flex; justify-content: center; gap: 10px; margin: 20px 0 30px; flex-wrap: wrap; }
+    .tab-btn { padding: 10px 20px; border: none; background: white; border-radius: 30px; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--card-shadow); color: var(--text-muted); transition: 0.3s; }
     .tab-btn:hover { transform: translateY(-2px); }
     .tab-btn.active#tab-lost { background: var(--lost-gradient); color: white; }
     .tab-btn.active#tab-trade { background: var(--trade-gradient); color: white; }
     .tab-btn.active#tab-gossip { background: var(--gossip-gradient); color: white; }
+    .tab-btn.active#tab-friend { background: var(--friend-gradient); color: white; }
     .tab-btn.active#tab-chat { background: #0ea5e9; color: white; }
     .tab-btn.active#tab-mine { background: var(--primary-gradient); color: white; }
     
@@ -87,6 +89,20 @@
     .comment-input-box { display: flex; gap: 8px; margin-top: 8px; }
     .comment-input-box input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; outline: none; }
     .comment-input-box button { padding: 0 16px; background: #e2e8f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #475569; }
+
+    /* 好友模块 */
+    .friend-container { max-width: 800px; margin: 0 auto; }
+    .search-friend-box { display: flex; gap: 12px; margin-bottom: 24px; background: white; padding: 16px; border-radius: 16px; box-shadow: var(--card-shadow); }
+    .search-friend-box input { flex-grow: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
+    .search-friend-box button { padding: 0 24px; background: var(--friend-gradient); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    
+    .friend-card { display: flex; align-items: center; justify-content: space-between; background: white; padding: 16px; border-radius: 16px; box-shadow: var(--card-shadow); margin-bottom: 12px; }
+    .friend-info { display: flex; align-items: center; gap: 12px; }
+    .friend-details { display: flex; flex-direction: column; }
+    .friend-name { font-weight: 700; font-size: 16px; }
+    .friend-id { font-size: 12px; color: #94a3b8; font-family: monospace; }
+    .add-friend-btn { padding: 8px 16px; background: #e0f2fe; color: #0ea5e9; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .add-friend-btn:hover { background: #bae6fd; }
 
     /* 私信中心 */
     .chat-layout { display: flex; height: 600px; background: white; border-radius: 20px; box-shadow: var(--card-shadow); overflow: hidden; }
@@ -144,6 +160,7 @@
       <button class="tab-btn active" id="tab-lost">🔍 失物招领</button>
       <button class="tab-btn" id="tab-trade">💸 二手交易</button>
       <button class="tab-btn" id="tab-gossip">💬 八卦闲聊</button>
+      <button class="tab-btn" id="tab-friend">🤝 好友</button>
       <button class="tab-btn" id="tab-chat">✉️ 我的私信</button>
       <button class="tab-btn" id="tab-mine">📂 我的发布</button>
     </div>
@@ -253,6 +270,10 @@
           <label>我的昵称</label>
           <input type="text" id="nicknameInput" required placeholder="输入昵称" maxlength="12">
         </div>
+        <div class="form-group">
+          <label>我的专属 ID（好友搜索用）</label>
+          <input type="text" id="myIdInput" readonly style="background:#f1f5f9; color:#64748b; cursor:not-allowed;">
+        </div>
         <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存昵称与头像</button>
       </form>
 
@@ -260,6 +281,10 @@
 
       <h3 style="font-size:15px; margin-bottom:16px; color:#ef4444;">修改密码</h3>
       <form id="passwordForm">
+        <div class="form-group">
+          <label>原密码</label>
+          <input type="password" id="oldPasswordInput" required placeholder="请输入当前密码">
+        </div>
         <div class="form-group">
           <label>新密码</label>
           <input type="password" id="newPasswordInput" required placeholder="至少6位" minlength="6">
@@ -311,7 +336,8 @@
       }
       if (msg.includes('jwt expired')) return `登录已过期，请刷新页面重新登录。`;
       if (msg.includes('failed to fetch')) return `网络连接失败。`;
-      if (msg.includes('duplicate key value')) return `该昵称已被占用，请换一个吧。`;
+      if (msg.includes('duplicate key value')) return `该昵称或ID已被占用，请换一个吧。`;
+      if (msg.includes('invalid login credentials')) return `原密码错误，请重试。`;
       return `操作失败：${errorMsg}`;
     }
 
@@ -352,6 +378,7 @@
         safeBind('userInfoBtn', 'onclick', () => {
           document.getElementById('profileAvatarPreview').src = avatar;
           document.getElementById('nicknameInput').value = displayName;
+          document.getElementById('myIdInput').value = currentUser.id;
           document.getElementById('profileModalOverlay').style.display = 'flex';
         });
         safeBind('logoutBtn', 'onclick', async () => { 
@@ -364,7 +391,6 @@
       }
     }
 
-    // 使用 safeBind 绑定所有静态按钮
     safeBind('forgotPwdLink', 'onclick', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim();
@@ -458,31 +484,46 @@
       }
     });
 
+    // 修改密码 (带原密码验证)
     safeBind('passwordForm', 'onsubmit', async (e) => {
       e.preventDefault();
+      const oldPwd = document.getElementById('oldPasswordInput').value;
       const newPwd = document.getElementById('newPasswordInput').value;
       const btn = document.getElementById('pwdSubmitBtn');
-      btn.innerText = '更新中...';
+      btn.innerText = '验证并更新中...';
       btn.disabled = true;
 
-      const { error } = await supabaseClient.auth.updateUser({ password: newPwd });
-      if (error) {
-        alert(translateError(error.message));
+      // 先验证原密码
+      const { error: signInError } = await supabaseClient.auth.signInWithPassword({ 
+        email: currentUser.email, 
+        password: oldPwd 
+      });
+
+      if (signInError) {
+        alert(translateError(signInError.message));
         btn.innerText = '更新密码';
         btn.disabled = false;
+        return;
+      }
+
+      // 原密码正确，更新新密码
+      const { error: updateError } = await supabaseClient.auth.updateUser({ password: newPwd });
+      if (updateError) {
+        alert(translateError(updateError.message));
       } else {
         alert('密码修改成功！下次请使用新密码登录。');
+        document.getElementById('oldPasswordInput').value = '';
         document.getElementById('newPasswordInput').value = '';
-        btn.innerText = '更新密码';
-        btn.disabled = false;
       }
+      btn.innerText = '更新密码';
+      btn.disabled = false;
     });
 
     // ============================================================
     // 3. 数据渲染
     // ============================================================
     async function fetchData() {
-      if ((!currentUser && currentTab === 'mine') || (!currentUser && currentTab === 'chat')) {
+      if ((!currentUser && currentTab === 'mine') || (!currentUser && currentTab === 'chat') || (!currentUser && currentTab === 'friend')) {
         dataContainer.innerHTML = '';
         emptyState.style.display = 'block';
         emptyState.innerText = '请先登录 🙋';
@@ -492,13 +533,15 @@
       loadingEl.style.display = 'block';
       emptyState.style.display = 'none';
       dataContainer.innerHTML = '';
-      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine' || currentTab === 'chat') ? 'none' : 'flex';
+      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine' || currentTab === 'chat' || currentTab === 'friend') ? 'none' : 'flex';
       
       try {
         if (currentTab === 'gossip') {
           await renderGossip();
         } else if (currentTab === 'chat') {
           await renderChatCenter();
+        } else if (currentTab === 'friend') {
+          await renderFriends();
         } else if (currentTab === 'mine') {
           const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
           const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
@@ -722,7 +765,120 @@
     };
 
     // ============================================================
-    // 5. 私信中心
+    // 5. 好友功能
+    // ============================================================
+    async function renderFriends() {
+      dataContainer.innerHTML = `
+        <div class="friend-container">
+          <div class="search-friend-box">
+            <input type="text" id="searchFriendId" placeholder="输入好友的专属 ID 搜索...">
+            <button id="searchFriendBtn">搜索</button>
+          </div>
+          <h3 style="margin-bottom: 16px; font-size: 16px;">我的好友</h3>
+          <div id="friendList">加载中...</div>
+        </div>
+      `;
+
+      safeBind('searchFriendBtn', 'onclick', async () => {
+        const searchId = document.getElementById('searchFriendId').value.trim();
+        if (!searchId) return alert('请输入要搜索的 ID');
+        if (searchId === currentUser.id) return alert('不能添加自己为好友哦');
+
+        const { data: profile, error } = await supabaseClient.from('user_profiles').select('*').eq('id', searchId).single();
+        
+        if (error || !profile) {
+          alert('未找到该用户，请检查 ID 是否正确。');
+          return;
+        }
+
+        const list = document.getElementById('friendList');
+        
+        // 检查是否已经是好友
+        const { data: existing } = await supabaseClient.from('friendships')
+          .select('*')
+          .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${profile.id}),and(user1_id.eq.${profile.id},user2_id.eq.${currentUser.id})`)
+          .single();
+
+        const isFriend = !!existing;
+        const avatar = profile.avatar_url || DEFAULT_AVATAR;
+
+        list.innerHTML = `
+          <div class="friend-card" style="border: 2px solid #0ea5e9;">
+            <div class="friend-info">
+              <img src="${avatar}" class="avatar avatar-md">
+              <div class="friend-details">
+                <span class="friend-name">${profile.nickname}</span>
+                <span class="friend-id">ID: ${profile.id}</span>
+              </div>
+            </div>
+            <button class="add-friend-btn" ${isFriend ? 'disabled style="background:#e2e8f0; color:#94a3b8;"' : ''} onclick="addFriend('${profile.id}')">
+              ${isFriend ? '已添加' : '加好友'}
+            </button>
+          </div>
+        `;
+      });
+
+      // 加载现有好友列表
+      const { data: friendships } = await supabaseClient.from('friendships')
+        .select('*')
+        .or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
+
+      const list = document.getElementById('friendList');
+      if (!friendships || friendships.length === 0) {
+        list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">你还没有好友，快去搜索添加吧！</div>';
+        return;
+      }
+
+      const friendIds = friendships.map(f => f.user1_id === currentUser.id ? f.user2_id : f.user1_id);
+      const { data: profiles } = await supabaseClient.from('user_profiles').select('*').in('id', friendIds);
+      
+      const profileMap = new Map();
+      profiles?.forEach(p => profileMap.set(p.id, p));
+
+      list.innerHTML = '';
+      profiles.forEach(p => {
+        const avatar = p.avatar_url || DEFAULT_AVATAR;
+        const div = document.createElement('div');
+        div.className = 'friend-card';
+        div.innerHTML = `
+          <div class="friend-info">
+            <img src="${avatar}" class="avatar avatar-md">
+            <div class="friend-details">
+              <span class="friend-name">${p.nickname}</span>
+              <span class="friend-id">ID: ${p.id}</span>
+            </div>
+          </div>
+          <button class="add-friend-btn" style="background:#0ea5e9; color:white;" onclick="chatWithFriend('${p.id}', '${p.nickname}', '${avatar}')">发消息</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    window.addFriend = async function(friendId) {
+      try {
+        const { error } = await supabaseClient.from('friendships').insert([{
+          user1_id: currentUser.id,
+          user2_id: friendId
+        }]);
+        if (error) throw error;
+        alert('添加成功！');
+        renderFriends();
+      } catch (err) {
+        alert(translateError(err.message));
+      }
+    };
+
+    window.chatWithFriend = function(friendId, nickname, avatar) {
+      currentTab = 'chat';
+      updateTabs();
+      renderChatCenter().then(() => {
+        // 这里我们模拟一个 item_id 用于和好友聊天 (使用固定前缀区分好友聊天)
+        openChatRoom(friendId, nickname, avatar, 'friend_chat');
+      });
+    };
+
+    // ============================================================
+    // 6. 私信中心
     // ============================================================
     async function renderChatCenter() {
       dataContainer.innerHTML = `
@@ -781,7 +937,7 @@
           <img src="${avatar}" class="avatar avatar-md">
           <div class="contact-info">
             <span class="contact-name">${nickname}</span>
-            <span class="contact-item-title">物品: ${info.item_id.slice(0,6)}...</span>
+            <span class="contact-item-title">${info.item_id === 'friend_chat' ? '👥 好友私聊' : '物品: ' + info.item_id.slice(0,6) + '...'}</span>
           </div>
         `;
         div.onclick = () => {
@@ -843,7 +999,7 @@
     }
 
     // ============================================================
-    // 6. 发布物品
+    // 7. 发布物品
     // ============================================================
     safeBind('publishBtn', 'onclick', () => {
       if (!currentUser) { alert('请先登录！'); return; }
@@ -919,7 +1075,7 @@
     });
 
     // ============================================================
-    // 7. 详情弹窗与 Tabs 切换
+    // 8. 详情弹窗与 Tabs 切换
     // ============================================================
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
@@ -951,7 +1107,6 @@
           chatMessages.scrollTop = chatMessages.scrollHeight;
         }
 
-        // 实时更新
         if (chatSubscription) supabaseClient.removeSubscription(chatSubscription);
         chatSubscription = supabaseClient.channel('custom-all-channel')
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
@@ -989,6 +1144,7 @@
     safeBind('tab-lost', 'onclick', () => { currentTab = 'lost'; updateTabs(); fetchData(); });
     safeBind('tab-trade', 'onclick', () => { currentTab = 'trade'; updateTabs(); fetchData(); });
     safeBind('tab-gossip', 'onclick', () => { currentTab = 'gossip'; updateTabs(); fetchData(); });
+    safeBind('tab-friend', 'onclick', () => { currentTab = 'friend'; updateTabs(); fetchData(); });
     safeBind('tab-chat', 'onclick', () => { currentTab = 'chat'; updateTabs(); fetchData(); });
     safeBind('tab-mine', 'onclick', () => { currentTab = 'mine'; updateTabs(); fetchData(); });
     
