@@ -4,12 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>校园云平台 - 安全交易与失物招领</title>
-  
   <link rel="icon" href="data:,">
   <script src="supabase.js"></script>
   
   <style>
-    /* ===== 全局重置与变量 ===== */
+    /* ===== 全局与基础变量 ===== */
     :root {
       --primary-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
       --lost-gradient: linear-gradient(135deg, #f59e0b, #ef4444);
@@ -27,13 +26,14 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; -webkit-font-smoothing: antialiased; }
     .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
     
-    /* 头部 */
+    /* 头部与搜索 */
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 24px; gap: 16px; }
-    .logo h1 { font-size: 32px; font-weight: 800; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .logo h1 { font-size: 32px; font-weight: 800; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; cursor: pointer; }
     .header-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
     
     #auth-area .auth-btn { padding: 10px 24px; border-radius: 30px; border: none; background: var(--primary-gradient); color: white; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3); }
-    #auth-area .user-info { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 12px; background: white; padding: 6px 6px 6px 20px; border-radius: 30px; box-shadow: var(--card-shadow); }
+    #auth-area .user-info { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 12px; background: white; padding: 6px 6px 6px 20px; border-radius: 30px; box-shadow: var(--card-shadow); cursor: pointer; }
+    #auth-area .user-info:hover { background: #f8fafc; }
     #auth-area .user-info button { padding: 6px 16px; border-radius: 20px; border: none; background: #fee2e2; color: #ef4444; cursor: pointer; font-weight: 600; }
     
     /* Tabs */
@@ -49,7 +49,7 @@
     .publish-btn { padding: 14px 40px; background: white; border: 2px dashed #a78bfa; border-radius: 30px; font-size: 16px; color: #8b5cf6; font-weight: 700; cursor: pointer; transition: 0.3s; }
     .publish-btn:hover { background: #f5f3ff; transform: translateY(-2px); }
 
-    /* 卡片网格 (二手/失物) */
+    /* 卡片 */
     .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
     .card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); transition: 0.3s; cursor: pointer; border: 1px solid rgba(0,0,0,0.02); display: flex; flex-direction: column; position: relative; }
     .card:hover { transform: translateY(-6px); box-shadow: var(--card-hover-shadow); }
@@ -59,7 +59,7 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
-    /* 八卦区专属样式 */
+    /* 八卦区专属 */
     .gossip-container { max-width: 800px; margin: 0 auto; background: white; border-radius: 20px; padding: 24px; box-shadow: var(--card-shadow); }
     .gossip-input-area { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
     .gossip-input-area textarea { width: 100%; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; resize: none; font-family: inherit; font-size: 15px; outline: none; background: #f8fafc; transition: 0.2s; }
@@ -68,7 +68,15 @@
     .gossip-list { display: flex; flex-direction: column; gap: 16px; }
     .gossip-item { background: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; }
     .gossip-header { display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; margin-bottom: 8px; }
-    .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; }
+    .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; margin-bottom: 12px;}
+    
+    /* 评论样式 */
+    .comment-area { border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 12px; }
+    .comment-item { font-size: 13px; padding: 8px; background: #fff; border-radius: 8px; margin-bottom: 8px; border: 1px solid #f1f5f9; }
+    .comment-item strong { color: #8b5cf6; }
+    .comment-input-box { display: flex; gap: 8px; margin-top: 8px; }
+    .comment-input-box input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; outline: none; }
+    .comment-input-box button { padding: 0 16px; background: #e2e8f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #475569; }
 
     /* 弹窗 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
@@ -94,12 +102,14 @@
 
     #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
+    
+    .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <div class="logo"><h1>🏫 校园安全枢纽</h1></div>
+      <div class="logo" onclick="location.reload()"><h1>🏫 校园安全枢纽</h1></div>
       <div class="header-right">
         <div id="auth-area"><span id="auth-status"></span></div>
       </div>
@@ -121,11 +131,11 @@
     <div id="empty-state">📭 这里空荡荡的，快去发布一条吧～</div>
   </div>
 
-  <!-- 发布弹窗 -->
+  <!-- 发布信息弹窗 -->
   <div class="modal-overlay" id="modalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeModal">&times;</button>
-      <h2 id="modalTitle" style="text-align:center; margin-bottom:24px;">发布信息</h2>
+      <h2 style="text-align:center; margin-bottom:24px;">发布信息</h2>
       <form id="publishForm">
         <div class="form-group">
           <label>物品名称</label>
@@ -147,7 +157,7 @@
           <textarea id="itemDesc" rows="3" required placeholder="描述一下物品..."></textarea>
         </div>
         <div class="form-group">
-          <label>上传图片（可选，限制 2MB 以内）</label>
+          <label>上传图片（可选，2MB以内）</label>
           <input type="file" id="itemImageFile" accept="image/*">
           <img id="imagePreview" class="img-preview">
         </div>
@@ -162,19 +172,18 @@
       <button class="close-btn" id="closeDetailModal">&times;</button>
       <h2 id="detailTitle" style="text-align:center; margin-bottom:16px;">详情</h2>
       <div id="detail-content" style="margin-bottom: 20px;"></div>
-      
       <div id="chat-area" style="display:none;">
         <div class="warn-banner">⚠️ 平台提醒：请当面验货，切勿提前转账交定金！</div>
         <div class="chat-box" id="chatMessages"></div>
         <div class="chat-input-area">
-          <input type="text" id="chatInput" placeholder="发送私信，约定交易地点...">
+          <input type="text" id="chatInput" placeholder="发送私信...">
           <button id="sendChatBtn">发送</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 登录弹窗 -->
+  <!-- 登录/注册/找回密码弹窗 -->
   <div class="modal-overlay" id="authModalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeAuthModal">&times;</button>
@@ -188,6 +197,7 @@
           <label>密码</label>
           <input type="password" id="authPassword" required placeholder="至少6位">
         </div>
+        <a href="#" id="forgotPwdLink" class="forgot-pwd">忘记密码？</a>
         <button type="submit" class="submit-btn" id="authSubmitBtn">登录</button>
       </form>
       <p style="text-align:center; margin-top:20px; font-size:14px;">
@@ -196,35 +206,45 @@
     </div>
   </div>
 
+  <!-- 设置昵称弹窗 -->
+  <div class="modal-overlay" id="nicknameModalOverlay">
+    <div class="modal">
+      <h2 style="text-align:center; margin-bottom:24px;">设置昵称</h2>
+      <p style="text-align:center; font-size:13px; color:#64748b; margin-bottom:16px;">好名字能让交易更顺利哦～</p>
+      <form id="nicknameForm">
+        <div class="form-group">
+          <input type="text" id="nicknameInput" required placeholder="输入你的昵称" maxlength="12">
+        </div>
+        <button type="submit" class="submit-btn" id="nicknameSubmitBtn">保存</button>
+      </form>
+    </div>
+  </div>
+
   <script>
     // ============================================================
-    // 1. 初始化 Supabase
+    // 1. 初始化
     // ============================================================
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // ============================================================
-    // 2. 全局状态与工具函数
-    // ============================================================
     let currentUser = null;
-    let currentTab = 'lost'; // 'lost', 'trade', 'gossip', 'mine'
+    let userProfile = null;
+    let currentTab = 'lost';
     let allItems = [];
     let isLoginMode = true;
-    
-    // 私聊相关
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
+
+    // 违禁词过滤
+    const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
 
     // DOM 引用
     const dataContainer = document.getElementById('data-container');
     const loadingEl = document.getElementById('loading');
     const emptyState = document.getElementById('empty-state');
     const detailModalOverlay = document.getElementById('detailModalOverlay');
-    const chatArea = document.getElementById('chat-area');
-    const chatMessages = document.getElementById('chatMessages');
-    const chatInput = document.getElementById('chatInput');
     const modalOverlay = document.getElementById('modalOverlay');
     const publishForm = document.getElementById('publishForm');
     const publishArea = document.getElementById('publish-area');
@@ -237,15 +257,25 @@
       }
       if (msg.includes('jwt expired')) return `登录已过期，请刷新页面重新登录。`;
       if (msg.includes('failed to fetch')) return `网络连接失败。`;
+      if (msg.includes('duplicate key value')) return `该昵称已被占用，请换一个吧。`;
       return `操作失败：${errorMsg}`;
     }
 
     // ============================================================
-    // 3. 认证逻辑
+    // 2. 认证与用户资料
     // ============================================================
     async function initUser() {
       const { data: { user } } = await supabaseClient.auth.getUser();
       currentUser = user;
+      
+      if (currentUser) {
+        const { data: profile } = await supabaseClient.from('user_profiles').select('*').eq('id', currentUser.id).single();
+        userProfile = profile;
+        if (!userProfile) {
+          document.getElementById('nicknameModalOverlay').style.display = 'flex';
+        }
+      }
+      
       updateAuthUI();
       fetchData();
     }
@@ -253,14 +283,45 @@
     function updateAuthUI() {
       const status = document.getElementById('auth-status');
       if (currentUser) {
-        status.innerHTML = `<span class="user-info">👤 ${currentUser.email} <button id="logoutBtn">退出</button></span>`;
-        document.getElementById('logoutBtn').onclick = async () => { await supabaseClient.auth.signOut(); location.reload(); };
+        const displayName = userProfile ? userProfile.nickname : currentUser.email.split('@')[0];
+        status.innerHTML = `<span class="user-info" id="userInfoBtn">👤 ${displayName} <button id="logoutBtn">退出</button></span>`;
+        document.getElementById('logoutBtn').onclick = async (e) => { 
+          e.stopPropagation();
+          await supabaseClient.auth.signOut(); 
+          location.reload(); 
+        };
+        document.getElementById('userInfoBtn').onclick = () => {
+          document.getElementById('nicknameModalOverlay').style.display = 'flex';
+          document.getElementById('nicknameInput').value = userProfile ? userProfile.nickname : '';
+        };
       } else {
         status.innerHTML = `<button id="loginBtn" class="auth-btn">登录 / 注册</button>`;
-        document.getElementById('loginBtn').onclick = () => document.getElementById('authModalOverlay').style.display = 'flex';
+        document.getElementById('loginBtn').onclick = () => {
+          document.getElementById('authModalOverlay').style.display = 'flex';
+        };
       }
     }
 
+    // 密码找回
+    document.getElementById('forgotPwdLink').onclick = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      if (!email) return alert('请先在上方填入你的注册邮箱，再点击找回密码。');
+      const btn = document.getElementById('forgotPwdLink');
+      btn.innerText = '发送中...';
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+      if (error) {
+        alert(translateError(error.message));
+        btn.innerText = '忘记密码？';
+      } else {
+        alert('重置密码的链接已发送到你的邮箱，请查收！');
+        btn.innerText = '重新发送';
+      }
+    };
+
+    // 登录注册
     document.getElementById('authForm').onsubmit = async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value;
@@ -287,30 +348,58 @@
       document.getElementById('authModalTitle').innerText = isLoginMode ? '登录' : '注册';
       document.getElementById('authSubmitBtn').innerText = isLoginMode ? '登录' : '注册';
       e.target.innerText = isLoginMode ? '去注册' : '去登录';
+      document.getElementById('forgotPwdLink').style.display = isLoginMode ? 'block' : 'none';
     };
     document.getElementById('closeAuthModal').onclick = () => document.getElementById('authModalOverlay').style.display = 'none';
 
+    // 设置昵称
+    document.getElementById('nicknameForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const nickname = document.getElementById('nicknameInput').value.trim();
+      if (nickname.length < 2) return alert('昵称至少2个字');
+      if (BANNED_WORDS.some(w => nickname.includes(w))) return alert('该昵称包含违规词汇，请换一个。');
+
+      const btn = document.getElementById('nicknameSubmitBtn');
+      btn.innerText = '保存中...';
+      btn.disabled = true;
+
+      try {
+        if (userProfile) {
+          const { error } = await supabaseClient.from('user_profiles').update({ nickname }).eq('id', currentUser.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname }]);
+          if (error) throw error;
+        }
+        alert('昵称设置成功！');
+        location.reload();
+      } catch (err) {
+        alert(translateError(err.message));
+        btn.innerText = '保存';
+        btn.disabled = false;
+      }
+    };
+
     // ============================================================
-    // 4. 数据渲染与获取
+    // 3. 数据渲染
     // ============================================================
     async function fetchData() {
+      if (!currentUser && currentTab === 'mine') {
+        dataContainer.innerHTML = '';
+        emptyState.style.display = 'block';
+        emptyState.innerText = '请先登录 🙋';
+        return;
+      }
+
       loadingEl.style.display = 'block';
       emptyState.style.display = 'none';
       dataContainer.innerHTML = '';
-      
-      // 显示/隐藏发布按钮
       publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine') ? 'none' : 'flex';
       
       try {
         if (currentTab === 'gossip') {
           await renderGossip();
         } else if (currentTab === 'mine') {
-          if (!currentUser) {
-            dataContainer.innerHTML = '';
-            emptyState.style.display = 'block';
-            emptyState.innerText = '请先登录 🙋';
-            return;
-          }
           const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
           const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
           let merged = [
@@ -353,11 +442,10 @@
           <div class="card-body">
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
-            <div class="card-seller">👤 发布者 ID: ${item.user_id ? item.user_id.slice(0,6) : '未知'}</div>
+            <div class="card-seller">👤 发布者: ${item.user_id === currentUser?.id ? '我' : '同学'}</div>
           </div>
         `;
 
-        // 单条删除按钮（仅在“我的发布”页面）
         if (currentTab === 'mine') {
           const delBtn = document.createElement('button');
           delBtn.innerText = '删除';
@@ -383,18 +471,16 @@
     }
 
     // ============================================================
-    // 5. 八卦闲聊区渲染与操作
+    // 4. 八卦区渲染与互动
     // ============================================================
     async function renderGossip() {
       dataContainer.innerHTML = '<div class="gossip-container"><div style="text-align:center; color:#94a3b8;">加载中...</div></div>';
       
-      const { data, error } = await supabaseClient.from('gossip').select('*').order('created_at', { ascending: false });
+      const { data: gossips, error } = await supabaseClient.from('gossip').select('*').order('created_at', { ascending: false });
       if (error) throw error;
 
       const container = document.createElement('div');
       container.className = 'gossip-container';
-
-      // 输入区
       container.innerHTML = `
         <div class="gossip-input-area">
           <textarea id="gossipInput" rows="3" placeholder="今天有什么八卦？或者想吐槽点什么..."></textarea>
@@ -406,28 +492,49 @@
       dataContainer.appendChild(container);
 
       const list = document.getElementById('gossipList');
-      if (data.length === 0) {
+      if (gossips.length === 0) {
         list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">这里静悄悄的，抢个沙发吧～</div>';
       } else {
-        data.forEach(msg => {
+        for (const msg of gossips) {
           const item = document.createElement('div');
           item.className = 'gossip-item';
-          // 格式化时间
           const time = new Date(msg.created_at).toLocaleString('zh-CN', {hour12: false});
+          const displayName = msg.user_nickname || msg.user_email?.split('@')[0] || '匿名用户';
+          
+          // 获取评论
+          const { data: comments } = await supabaseClient.from('gossip_comments').select('*').eq('gossip_id', msg.id).order('created_at', { ascending: true });
+          
+          let commentsHtml = '';
+          if (comments && comments.length > 0) {
+            commentsHtml = comments.map(c => `
+              <div class="comment-item">
+                <strong>${c.user_nickname || '匿名'}:</strong> ${c.content}
+              </div>
+            `).join('');
+          }
+
           item.innerHTML = `
             <div class="gossip-header">
-              <span>👤 ${msg.user_email ? msg.user_email.split('@')[0] : '匿名用户'}</span>
+              <span>👤 ${displayName}</span>
               <span>${time}</span>
             </div>
             <div class="gossip-content">${msg.content}</div>
+            <div class="comment-area">
+              ${commentsHtml}
+              <div class="comment-input-box">
+                <input type="text" id="comment-input-${msg.id}" placeholder="回复一下...">
+                <button onclick="submitComment('${msg.id}')">回复</button>
+              </div>
+            </div>
           `;
           list.appendChild(item);
-        });
+        }
       }
 
-      // 绑定发布事件
       document.getElementById('sendGossipBtn').onclick = async () => {
         if (!currentUser) { alert('请先登录再发言！'); return; }
+        if (!userProfile) { alert('请先设置你的昵称！'); document.getElementById('nicknameModalOverlay').style.display = 'flex'; return; }
+        
         const input = document.getElementById('gossipInput');
         const content = input.value.trim();
         if (!content) return;
@@ -440,10 +547,11 @@
           const { error } = await supabaseClient.from('gossip').insert([{
             user_id: currentUser.id,
             user_email: currentUser.email,
+            user_nickname: userProfile.nickname,
             content: content
           }]);
           if (error) throw error;
-          fetchData(); // 刷新列表
+          fetchData(); 
         } catch (err) {
           alert(translateError(err.message));
           btn.innerText = '发布八卦';
@@ -452,24 +560,49 @@
       };
     }
 
+    // 全局函数供 onclick 调用
+    window.submitComment = async function(gossipId) {
+      if (!currentUser) { alert('请先登录！'); return; }
+      if (!userProfile) { alert('请先设置昵称！'); document.getElementById('nicknameModalOverlay').style.display = 'flex'; return; }
+      
+      const input = document.getElementById(`comment-input-${gossipId}`);
+      const content = input.value.trim();
+      if (!content) return;
+
+      const btn = input.nextElementSibling;
+      btn.innerText = '...';
+      btn.disabled = true;
+
+      try {
+        const { error } = await supabaseClient.from('gossip_comments').insert([{
+          gossip_id: gossipId,
+          user_id: currentUser.id,
+          user_nickname: userProfile.nickname,
+          content: content
+        }]);
+        if (error) throw error;
+        fetchData(); // 刷新
+      } catch (err) {
+        alert(translateError(err.message));
+        btn.innerText = '回复';
+        btn.disabled = false;
+      }
+    };
+
     // ============================================================
-    // 6. 发布功能 (二手/失物)
+    // 5. 发布物品
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
       modalOverlay.style.display = 'flex';
       publishForm.reset();
-      updatePublishFormType();
       document.getElementById('imagePreview').style.display = 'none';
-      document.getElementById('imagePreview').src = '';
     };
 
     document.getElementById('closeModal').onclick = () => modalOverlay.style.display = 'none';
-    document.getElementById('itemType').onchange = updatePublishFormType;
-    function updatePublishFormType() {
-      const type = document.getElementById('itemType').value;
-      document.getElementById('priceGroup').style.display = type === 'trade' ? 'block' : 'none';
-    }
+    document.getElementById('itemType').onchange = (e) => {
+      document.getElementById('priceGroup').style.display = e.target.value === 'trade' ? 'block' : 'none';
+    };
 
     document.getElementById('itemImageFile').onchange = (e) => {
       const file = e.target.files[0];
@@ -521,7 +654,6 @@
 
         const { error } = await supabaseClient.from(table).insert([payload]);
         if (error) throw error;
-        
         alert('发布成功！'); 
         modalOverlay.style.display = 'none'; 
         fetchData(); 
@@ -534,7 +666,7 @@
     };
 
     // ============================================================
-    // 7. 私聊与详情逻辑
+    // 6. 私聊与切换
     // ============================================================
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
@@ -545,37 +677,31 @@
       detailModalOverlay.style.display = 'flex';
 
       if (currentUser && currentUser.id !== item.user_id) {
-        chatArea.style.display = 'block';
+        document.getElementById('chat-area').style.display = 'block';
         currentChatItemId = item.id;
         currentReceiverId = item.user_id;
         loadChatHistory();
         setupRealtimeChat();
       } else {
-        chatArea.style.display = 'none';
+        document.getElementById('chat-area').style.display = 'none';
       }
     }
 
     async function loadChatHistory() {
+      const chatMessages = document.getElementById('chatMessages');
       chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
-      const { data, error } = await supabaseClient
-        .from('messages')
-        .select('*')
+      const { data, error } = await supabaseClient.from('messages').select('*')
         .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${currentReceiverId}),and(sender_id.eq.${currentReceiverId},receiver_id.eq.${currentUser.id})`)
-        .eq('item_id', currentChatItemId)
-        .order('created_at', { ascending: true });
+        .eq('item_id', currentChatItemId).order('created_at', { ascending: true });
 
-      if (error) { console.error(error); return; }
-      
-      chatMessages.innerHTML = '';
-      if (data.length === 0) {
-        chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录，发个消息打个招呼吧～</div>';
-      } else {
-        data.forEach(msg => appendMessage(msg));
-      }
+      if (error) return;
+      chatMessages.innerHTML = data.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
+      data.forEach(msg => appendMessage(msg));
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
     function appendMessage(msg) {
+      const chatMessages = document.getElementById('chatMessages');
       const div = document.createElement('div');
       div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
       div.innerText = msg.content;
@@ -584,14 +710,12 @@
     }
 
     document.getElementById('sendChatBtn').onclick = async () => {
-      const content = chatInput.value.trim();
+      const input = document.getElementById('chatInput');
+      const content = input.value.trim();
       if (!content) return;
-      chatInput.value = '';
+      input.value = '';
       const { error } = await supabaseClient.from('messages').insert({
-        sender_id: currentUser.id,
-        receiver_id: currentReceiverId,
-        item_id: currentChatItemId,
-        content: content
+        sender_id: currentUser.id, receiver_id: currentReceiverId, item_id: currentChatItemId, content
       });
       if (error) alert(translateError(error.message));
     };
@@ -601,12 +725,10 @@
       chatSubscription = supabaseClient.channel('custom-all-channel')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
           const newMsg = payload.new;
-          if (newMsg.item_id === currentChatItemId && 
-             (newMsg.sender_id === currentUser.id || newMsg.sender_id === currentReceiverId)) {
+          if (newMsg.item_id === currentChatItemId && (newMsg.sender_id === currentUser.id || newMsg.sender_id === currentReceiverId)) {
             appendMessage(newMsg);
           }
-        })
-        .subscribe();
+        }).subscribe();
     }
 
     document.getElementById('closeDetailModal').onclick = () => {
@@ -614,9 +736,6 @@
       if (chatSubscription) { supabaseClient.removeSubscription(chatSubscription); chatSubscription = null; }
     };
 
-    // ============================================================
-    // 8. Tabs 切换
-    // ============================================================
     document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
     document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
     document.getElementById('tab-gossip').onclick = () => { currentTab = 'gossip'; updateTabs(); fetchData(); };
