@@ -8,7 +8,6 @@
   <script src="supabase.js"></script>
   
   <style>
-    /* ===== 全局重置与变量 ===== */
     :root {
       --primary-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
       --lost-gradient: linear-gradient(135deg, #f59e0b, #ef4444);
@@ -26,7 +25,6 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; -webkit-font-smoothing: antialiased; }
     .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
     
-    /* 通用头像样式 */
     .avatar { border-radius: 50%; object-fit: cover; background: #e2e8f0; border: 1px solid #cbd5e1; }
     .avatar-sm { width: 32px; height: 32px; }
     .avatar-md { width: 40px; height: 40px; }
@@ -45,11 +43,12 @@
     
     /* Tabs */
     .tabs { display: flex; justify-content: center; gap: 16px; margin: 20px 0 30px; flex-wrap: wrap; }
-    .tab-btn { padding: 12px 32px; border: none; background: white; border-radius: 30px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: var(--card-shadow); color: var(--text-muted); transition: 0.3s; }
+    .tab-btn { padding: 12px 24px; border: none; background: white; border-radius: 30px; font-size: 15px; font-weight: 600; cursor: pointer; box-shadow: var(--card-shadow); color: var(--text-muted); transition: 0.3s; }
     .tab-btn:hover { transform: translateY(-2px); }
     .tab-btn.active#tab-lost { background: var(--lost-gradient); color: white; }
     .tab-btn.active#tab-trade { background: var(--trade-gradient); color: white; }
     .tab-btn.active#tab-gossip { background: var(--gossip-gradient); color: white; }
+    .tab-btn.active#tab-chat { background: #0ea5e9; color: white; }
     .tab-btn.active#tab-mine { background: var(--primary-gradient); color: white; }
     
     .publish-area { text-align: center; margin-bottom: 24px; display: flex; justify-content: center; gap: 16px; }
@@ -82,11 +81,10 @@
     
     .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; margin-bottom: 12px; margin-left: 48px; }
     
-    /* 删除按钮 */
     .del-btn { background: none; border: none; color: #ef4444; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: 0.2s; }
     .del-btn:hover { background: #fee2e2; }
 
-    /* 评论样式 */
+    /* 评论 */
     .comment-area { border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 12px; margin-left: 48px; }
     .comment-item { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 10px; background: #fff; border-radius: 8px; margin-bottom: 8px; border: 1px solid #f1f5f9; position: relative; }
     .comment-content-box { flex-grow: 1; }
@@ -94,6 +92,26 @@
     .comment-input-box { display: flex; gap: 8px; margin-top: 8px; }
     .comment-input-box input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; outline: none; }
     .comment-input-box button { padding: 0 16px; background: #e2e8f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #475569; }
+
+    /* 私信中心 (类似微信) */
+    .chat-layout { display: flex; height: 600px; background: white; border-radius: 20px; box-shadow: var(--card-shadow); overflow: hidden; }
+    .chat-sidebar { width: 300px; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; background: #f8fafc; }
+    .chat-sidebar-header { padding: 20px; font-weight: 700; border-bottom: 1px solid #e2e8f0; background: white; }
+    .contact-list { flex-grow: 1; overflow-y: auto; }
+    .contact-item { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; transition: 0.2s; border-bottom: 1px solid #f1f5f9; }
+    .contact-item:hover { background: white; }
+    .contact-item.active { background: white; border-left: 4px solid #0ea5e9; }
+    .contact-info { display: flex; flex-direction: column; overflow: hidden; }
+    .contact-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .contact-item-title { font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .chat-main { flex-grow: 1; display: flex; flex-direction: column; background: white; }
+    .chat-main-empty { flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #94a3b8; flex-direction: column; gap: 12px; }
+    .chat-main-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; font-weight: 700; display: flex; align-items: center; gap: 12px; }
+    .chat-main-messages { flex-grow: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; background: #f8fafc; }
+    .chat-main-input { padding: 16px 20px; border-top: 1px solid #e2e8f0; display: flex; gap: 12px; }
+    .chat-main-input input { flex-grow: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 24px; outline: none; }
+    .chat-main-input button { padding: 0 24px; background: #0ea5e9; color: white; border: none; border-radius: 24px; font-weight: 600; cursor: pointer; }
 
     /* 弹窗 */
     .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
@@ -107,19 +125,16 @@
     
     .img-preview { width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; margin-top: 10px; display: none; background: #f1f5f9; }
 
-    /* 私聊 */
+    /* 通用聊天气泡 */
     .chat-box { height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 12px; }
     .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; }
     .chat-msg.me { align-self: flex-end; background: #8b5cf6; color: white; border-bottom-right-radius: 2px; }
     .chat-msg.other { align-self: flex-start; background: white; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
-    .chat-input-area { display: flex; gap: 8px; }
-    .chat-input-area input { flex-grow: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
-    .chat-input-area button { padding: 0 20px; background: var(--primary-gradient); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    
     .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
 
     #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
-    
     .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
   </style>
 </head>
@@ -136,6 +151,7 @@
       <button class="tab-btn active" id="tab-lost">🔍 失物招领</button>
       <button class="tab-btn" id="tab-trade">💸 二手交易</button>
       <button class="tab-btn" id="tab-gossip">💬 八卦闲聊</button>
+      <button class="tab-btn" id="tab-chat">✉️ 我的私信</button>
       <button class="tab-btn" id="tab-mine">📂 我的发布</button>
     </div>
 
@@ -148,42 +164,7 @@
     <div id="empty-state">📭 这里空荡荡的，快去发布一条吧～</div>
   </div>
 
-  <!-- 发布信息弹窗 -->
-  <div class="modal-overlay" id="modalOverlay">
-    <div class="modal">
-      <button class="close-btn" id="closeModal">&times;</button>
-      <h2 style="text-align:center; margin-bottom:24px;">发布信息</h2>
-      <form id="publishForm">
-        <div class="form-group">
-          <label>物品名称</label>
-          <input type="text" id="itemName" required placeholder="如：蓝牙耳机">
-        </div>
-        <div class="form-group" id="priceGroup" style="display:none;">
-          <label>价格 (元)</label>
-          <input type="number" id="itemPrice" placeholder="如：50">
-        </div>
-        <div class="form-group" id="typeGroup">
-          <label>发布类型</label>
-          <select id="itemType">
-            <option value="lost">失物招领</option>
-            <option value="trade">二手交易</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>详细描述</label>
-          <textarea id="itemDesc" rows="3" required placeholder="描述一下物品..."></textarea>
-        </div>
-        <div class="form-group">
-          <label>上传图片（可选，2MB以内）</label>
-          <input type="file" id="itemImageFile" accept="image/*">
-          <img id="imagePreview" class="img-preview">
-        </div>
-        <button type="submit" class="submit-btn" id="publishSubmitBtn">提交发布</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- 详情/私聊弹窗 -->
+  <!-- 私聊详情弹窗 (从商品详情点进来时用) -->
   <div class="modal-overlay" id="detailModalOverlay">
     <div class="modal" style="max-width: 600px;">
       <button class="close-btn" id="closeDetailModal">&times;</button>
@@ -192,9 +173,9 @@
       <div id="chat-area" style="display:none;">
         <div class="warn-banner">⚠️ 平台提醒：请当面验货，切勿提前转账交定金！</div>
         <div class="chat-box" id="chatMessages"></div>
-        <div class="chat-input-area">
-          <input type="text" id="chatInput" placeholder="发送私信...">
-          <button id="sendChatBtn">发送</button>
+        <div class="chat-input-area" style="display:flex; gap:8px;">
+          <input type="text" id="chatInput" placeholder="发送私信..." style="flex-grow:1; padding:12px; border:1px solid #cbd5e1; border-radius:8px; outline:none;">
+          <button id="sendChatBtn" style="padding:0 20px; background:var(--primary-gradient); color:white; border:none; border-radius:8px; cursor:pointer;">发送</button>
         </div>
       </div>
     </div>
@@ -223,7 +204,7 @@
     </div>
   </div>
 
-  <!-- 个人资料/设置弹窗 -->
+  <!-- 个人设置弹窗 -->
   <div class="modal-overlay" id="profileModalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeProfileModal">&times;</button>
@@ -244,7 +225,7 @@
           <label>我的昵称</label>
           <input type="text" id="nicknameInput" required placeholder="输入昵称" maxlength="12">
         </div>
-        <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存昵称</button>
+        <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存昵称与头像</button>
       </form>
 
       <hr style="border:none; border-top:1px dashed #cbd5e1; margin:20px 0;">
@@ -278,7 +259,9 @@
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
-    let pendingAvatarUrl = null; 
+    
+    // 私信中心状态
+    let currentChatContact = null; // 当前正在聊天的对象 { id, nickname, avatar }
 
     const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
     const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
@@ -286,7 +269,6 @@
     const dataContainer = document.getElementById('data-container');
     const loadingEl = document.getElementById('loading');
     const emptyState = document.getElementById('empty-state');
-    const modalOverlay = document.getElementById('modalOverlay');
     const publishForm = document.getElementById('publishForm');
     const publishArea = document.getElementById('publish-area');
 
@@ -349,7 +331,6 @@
       }
     }
 
-    // 密码找回
     document.getElementById('forgotPwdLink').onclick = async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim();
@@ -363,7 +344,6 @@
       else { alert('重置密码的链接已发送到你的邮箱，请查收！'); btn.innerText = '重新发送'; }
     };
 
-    // 登录/注册
     document.getElementById('authForm').onsubmit = async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value;
@@ -396,7 +376,6 @@
     document.getElementById('closeAuthModal').onclick = () => document.getElementById('authModalOverlay').style.display = 'none';
     document.getElementById('closeProfileModal').onclick = () => document.getElementById('profileModalOverlay').style.display = 'none';
 
-    // 头像上传预览
     document.getElementById('avatarFileInput').onchange = (e) => {
       const file = e.target.files[0];
       if (file) {
@@ -407,7 +386,6 @@
       }
     };
 
-    // 保存昵称和头像
     document.getElementById('profileForm').onsubmit = async (e) => {
       e.preventDefault();
       const nickname = document.getElementById('nicknameInput').value.trim();
@@ -441,12 +419,11 @@
         alert('个人资料已更新！'); location.reload();
       } catch (err) {
         alert(translateError(err.message));
-        btn.innerText = '保存昵称';
+        btn.innerText = '保存昵称与头像';
         btn.disabled = false;
       }
     };
 
-    // 修改密码
     document.getElementById('passwordForm').onsubmit = async (e) => {
       e.preventDefault();
       const newPwd = document.getElementById('newPasswordInput').value;
@@ -471,7 +448,7 @@
     // 3. 数据渲染
     // ============================================================
     async function fetchData() {
-      if (!currentUser && currentTab === 'mine') {
+      if ((!currentUser && currentTab === 'mine') || (!currentUser && currentTab === 'chat')) {
         dataContainer.innerHTML = '';
         emptyState.style.display = 'block';
         emptyState.innerText = '请先登录 🙋';
@@ -481,11 +458,13 @@
       loadingEl.style.display = 'block';
       emptyState.style.display = 'none';
       dataContainer.innerHTML = '';
-      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine') ? 'none' : 'flex';
+      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine' || currentTab === 'chat') ? 'none' : 'flex';
       
       try {
         if (currentTab === 'gossip') {
           await renderGossip();
+        } else if (currentTab === 'chat') {
+          await renderChatCenter();
         } else if (currentTab === 'mine') {
           const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
           const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
@@ -553,7 +532,7 @@
     }
 
     // ============================================================
-    // 4. 八卦区渲染 (带头像和单条删除)
+    // 4. 八卦区渲染
     // ============================================================
     async function renderGossip() {
       dataContainer.innerHTML = '<div class="gossip-container"><div style="text-align:center; color:#94a3b8;">加载中...</div></div>';
@@ -629,39 +608,40 @@
         }
       }
 
-      document.getElementById('sendGossipBtn').onclick = async () => {
-        if (!currentUser) { alert('请先登录再发言！'); return; }
-        if (!userProfile) { alert('请先设置你的昵称！'); document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
-        
-        const input = document.getElementById('gossipInput');
-        const content = input.value.trim();
-        if (!content) return;
-        
-        const btn = document.getElementById('sendGossipBtn');
-        btn.innerText = '发送中...';
-        btn.disabled = true;
+      const sendBtn = document.getElementById('sendGossipBtn');
+      if (sendBtn) {
+        sendBtn.onclick = async () => {
+          if (!currentUser) { alert('请先登录再发言！'); return; }
+          if (!userProfile) { alert('请先设置你的昵称！'); document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
+          
+          const input = document.getElementById('gossipInput');
+          const content = input.value.trim();
+          if (!content) return;
+          
+          sendBtn.innerText = '发送中...';
+          sendBtn.disabled = true;
 
-        try {
-          const { error } = await supabaseClient.from('gossip').insert([{
-            user_id: currentUser.id,
-            user_email: currentUser.email,
-            user_nickname: userProfile.nickname,
-            user_avatar: userProfile.avatar_url,
-            content: content
-          }]);
-          if (error) throw error;
-          fetchData(); 
-        } catch (err) {
-          alert(translateError(err.message));
-          btn.innerText = '发布八卦';
-          btn.disabled = false;
-        }
-      };
+          try {
+            const { error } = await supabaseClient.from('gossip').insert([{
+              user_id: currentUser.id,
+              user_email: currentUser.email,
+              user_nickname: userProfile.nickname,
+              user_avatar: userProfile.avatar_url,
+              content: content
+            }]);
+            if (error) throw error;
+            fetchData(); 
+          } catch (err) {
+            alert(translateError(err.message));
+            sendBtn.innerText = '发布八卦';
+            sendBtn.disabled = false;
+          }
+        };
+      }
     }
 
-    // 删除八卦
     window.deleteGossip = async function(id) {
-      if (!confirm('确定要删除这条八卦吗？相关评论也会被一起删除。')) return;
+      if (!confirm('确定要删除这条八卦吗？')) return;
       try {
         const { error } = await supabaseClient.from('gossip').delete().eq('id', id);
         if (error) throw error;
@@ -669,7 +649,6 @@
       } catch (err) { alert(translateError(err.message)); }
     };
 
-    // 删除评论
     window.deleteComment = async function(id) {
       if (!confirm('确定要删除这条评论吗？')) return;
       try {
@@ -679,7 +658,6 @@
       } catch (err) { alert(translateError(err.message)); }
     };
 
-    // 提交评论
     window.submitComment = async function(gossipId) {
       if (!currentUser) { alert('请先登录！'); return; }
       if (!userProfile) { alert('请先设置昵称！'); document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
@@ -710,16 +688,140 @@
     };
 
     // ============================================================
-    // 5. 发布物品
+    // 5. 独立私信中心 (核心新功能)
+    // ============================================================
+    async function renderChatCenter() {
+      dataContainer.innerHTML = `
+        <div class="chat-layout">
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">聊天列表</div>
+            <div class="contact-list" id="contactList">
+              <div style="padding:20px; text-align:center; color:#94a3b8;">加载中...</div>
+            </div>
+          </div>
+          <div class="chat-main" id="chatMain">
+            <div class="chat-main-empty">
+              <span style="font-size:40px;">💬</span>
+              <span>选择一个联系人开始聊天</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 获取所有与我相关的消息，并去重提取聊天对象
+      const { data: msgs, error } = await supabaseClient.from('messages').select('*')
+        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const contactMap = new Map();
+      msgs.forEach(m => {
+        const otherId = m.sender_id === currentUser.id ? m.receiver_id : m.sender_id;
+        if (!contactMap.has(otherId)) {
+          contactMap.set(otherId, { id: otherId, item_id: m.item_id });
+        }
+      });
+
+      const list = document.getElementById('contactList');
+      list.innerHTML = '';
+      
+      if (contactMap.size === 0) {
+        list.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8;">暂时没有私信记录</div>';
+        return;
+      }
+
+      // 获取这些联系人的资料
+      const contactIds = Array.from(contactMap.keys());
+      const { data: profiles } = await supabaseClient.from('user_profiles').select('*').in('id', contactIds);
+      
+      const profileMap = new Map();
+      profiles?.forEach(p => profileMap.set(p.id, p));
+
+      contactMap.forEach((info, otherId) => {
+        const profile = profileMap.get(otherId);
+        const nickname = profile ? profile.nickname : '用户';
+        const avatar = profile && profile.avatar_url ? profile.avatar_url : DEFAULT_AVATAR;
+
+        const div = document.createElement('div');
+        div.className = 'contact-item';
+        div.innerHTML = `
+          <img src="${avatar}" class="avatar avatar-md">
+          <div class="contact-info">
+            <span class="contact-name">${nickname}</span>
+            <span class="contact-item-title">来自物品: ${info.item_id.slice(0,6)}...</span>
+          </div>
+        `;
+        div.onclick = () => {
+          document.querySelectorAll('.contact-item').forEach(el => el.classList.remove('active'));
+          div.classList.add('active');
+          openChatRoom(otherId, nickname, avatar, info.item_id);
+        };
+        list.appendChild(div);
+      });
+    }
+
+    async function openChatRoom(receiverId, nickname, avatar, itemId) {
+      currentChatContact = { id: receiverId, nickname, avatar };
+      currentChatItemId = itemId;
+      currentReceiverId = receiverId;
+
+      const main = document.getElementById('chatMain');
+      main.innerHTML = `
+        <div class="chat-main-header">
+          <img src="${avatar}" class="avatar avatar-sm">
+          <span>${nickname}</span>
+        </div>
+        <div class="chat-main-messages" id="chatMessages"></div>
+        <div class="chat-main-input">
+          <input type="text" id="chatInput" placeholder="输入消息...">
+          <button id="sendChatBtn">发送</button>
+        </div>
+      `;
+
+      document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
+      const { data, error } = await supabaseClient.from('messages').select('*')
+        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${currentUser.id})`)
+        .eq('item_id', itemId).order('created_at', { ascending: true });
+
+      const chatBox = document.getElementById('chatMessages');
+      chatBox.innerHTML = '';
+      if (data.length === 0) {
+        chatBox.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录，发个消息打个招呼吧～</div>';
+      } else {
+        data.forEach(msg => {
+          const div = document.createElement('div');
+          div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
+          div.innerText = msg.content;
+          chatBox.appendChild(div);
+        });
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+
+      document.getElementById('sendChatBtn').onclick = async () => {
+        const input = document.getElementById('chatInput');
+        const content = input.value.trim();
+        if (!content) return;
+        input.value = '';
+        const { error } = await supabaseClient.from('messages').insert({
+          sender_id: currentUser.id, receiver_id: receiverId, item_id: itemId, content
+        });
+        if (error) alert(translateError(error.message));
+        else openChatRoom(receiverId, nickname, avatar, itemId); // 刷新聊天
+      };
+    }
+
+    // ============================================================
+    // 6. 发布物品与详情私聊
     // ============================================================
     document.getElementById('publishBtn').onclick = () => {
       if (!currentUser) { alert('请先登录！'); return; }
-      modalOverlay.style.display = 'flex';
+      document.getElementById('modalOverlay').style.display = 'flex';
       publishForm.reset();
       document.getElementById('imagePreview').style.display = 'none';
     };
 
-    document.getElementById('closeModal').onclick = () => modalOverlay.style.display = 'none';
+    document.getElementById('closeModal').onclick = () => document.getElementById('modalOverlay').style.display = 'none';
     document.getElementById('itemType').onchange = (e) => {
       document.getElementById('priceGroup').style.display = e.target.value === 'trade' ? 'block' : 'none';
     };
@@ -775,7 +877,7 @@
         const { error } = await supabaseClient.from(table).insert([payload]);
         if (error) throw error;
         alert('发布成功！'); 
-        modalOverlay.style.display = 'none'; 
+        document.getElementById('modalOverlay').style.display = 'none'; 
         fetchData(); 
       } catch (err) {
         alert(translateError(err.message));
@@ -785,9 +887,6 @@
       }
     };
 
-    // ============================================================
-    // 6. 私聊与切换
-    // ============================================================
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
       document.getElementById('detail-content').innerHTML = `
@@ -856,9 +955,13 @@
       if (chatSubscription) { supabaseClient.removeSubscription(chatSubscription); chatSubscription = null; }
     };
 
+    // ============================================================
+    // 7. Tabs 切换
+    // ============================================================
     document.getElementById('tab-lost').onclick = () => { currentTab = 'lost'; updateTabs(); fetchData(); };
     document.getElementById('tab-trade').onclick = () => { currentTab = 'trade'; updateTabs(); fetchData(); };
     document.getElementById('tab-gossip').onclick = () => { currentTab = 'gossip'; updateTabs(); fetchData(); };
+    document.getElementById('tab-chat').onclick = () => { currentTab = 'chat'; updateTabs(); fetchData(); };
     document.getElementById('tab-mine').onclick = () => { currentTab = 'mine'; updateTabs(); fetchData(); };
     
     function updateTabs() {
@@ -866,6 +969,7 @@
       document.getElementById(`tab-${currentTab}`).classList.add('active');
     }
 
+    // 启动
     initUser();
   </script>
 </body>
