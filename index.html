@@ -360,12 +360,15 @@
 
     // 查看个人主页
     window.viewUserProfile = async function(userId) {
+      if (!userId) return alert('无法获取该用户信息');
+      
       if (userId === currentUser?.id) {
         document.getElementById('profileModalOverlay').style.display = 'flex';
         return;
       }
+      
       const { data: p, error } = await supabaseClient.from('user_profiles').select('*').eq('id', userId).single();
-      if (error || !p) return alert('找不到该用户资料');
+      if (error || !p) return alert('找不到该用户资料，可能是网络问题或用户已注销。');
       
       const avatar = p.avatar_url || DEFAULT_AVATAR;
       document.getElementById('viewUserAvatar').src = avatar;
@@ -806,7 +809,7 @@
     };
 
     // ============================================================
-    // 5. 好友功能 (申请与同意)
+    // 5. 好友功能
     // ============================================================
     async function renderFriends() {
       dataContainer.innerHTML = `
@@ -825,7 +828,6 @@
         </div>
       `;
 
-      // 搜索事件
       safeBind('searchFriendBtn', 'onclick', async () => {
         const keyword = document.getElementById('searchFriendInput').value.trim();
         if (!keyword) return alert('请输入要搜索的昵称或 ID');
@@ -903,7 +905,6 @@
         });
       });
 
-      // 加载好友申请 (别人申请我的，且状态是 pending，我是 user2)
       const { data: requests } = await supabaseClient.from('friendships')
         .select('*').eq('user2_id', currentUser.id).eq('status', 'pending');
         
@@ -942,7 +943,6 @@
         });
       }
 
-      // 加载已同意的好友
       const { data: friendships } = await supabaseClient.from('friendships')
         .select('*').eq('status', 'accepted')
         .or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
@@ -996,7 +996,7 @@
     }
 
     // ============================================================
-    // 6. 私信中心 (彻底重写请求逻辑，防止 400)
+    // 6. 私信中心
     // ============================================================
     async function renderChatCenter() {
       dataContainer.innerHTML = `
@@ -1016,13 +1016,10 @@
         </div>
       `;
 
-      // 分两次请求，彻底解决 OR 语法兼容性问题
       const { data: sentMsgs } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id);
       const { data: receivedMsgs } = await supabaseClient.from('messages').select('*').eq('receiver_id', currentUser.id);
       
       const msgs = [...(sentMsgs || []), ...(receivedMsgs || [])];
-      
-      // 按时间倒序
       msgs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       const contactMap = new Map();
@@ -1089,7 +1086,6 @@
 
       document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
       
-      // 同样拆分为两个查询，彻底防止 400
       const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', receiverId).eq('item_id', itemId);
       const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', receiverId).eq('receiver_id', currentUser.id).eq('item_id', itemId);
       
@@ -1222,7 +1218,6 @@
         const chatMessages = document.getElementById('chatMessages');
         chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
         
-        // 拆分查询
         const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
         const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', item.user_id).eq('receiver_id', currentUser.id).eq('item_id', item.id);
         
