@@ -312,6 +312,9 @@
     let currentChatItemId = null;
     let currentReceiverId = null;
     let chatSubscription = null;
+    
+    // 缓存搜索结果
+    let searchedUsers = [];
 
     const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
     const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
@@ -322,7 +325,6 @@
     const publishForm = document.getElementById('publishForm');
     const publishArea = document.getElementById('publish-area');
 
-    // 终极防错：安全绑定事件
     function safeBind(id, event, func) {
       const el = document.getElementById(id);
       if (el) el[event] = func;
@@ -484,7 +486,6 @@
       }
     });
 
-    // 修改密码 (带原密码验证)
     safeBind('passwordForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const oldPwd = document.getElementById('oldPasswordInput').value;
@@ -493,7 +494,6 @@
       btn.innerText = '验证并更新中...';
       btn.disabled = true;
 
-      // 先验证原密码
       const { error: signInError } = await supabaseClient.auth.signInWithPassword({ 
         email: currentUser.email, 
         password: oldPwd 
@@ -506,7 +506,6 @@
         return;
       }
 
-      // 原密码正确，更新新密码
       const { error: updateError } = await supabaseClient.auth.updateUser({ password: newPwd });
       if (updateError) {
         alert(translateError(updateError.message));
@@ -765,57 +764,100 @@
     };
 
     // ============================================================
-    // 5. 好友功能
+    // 5. 好友功能 (支持昵称或ID搜索，安全绑定避免引号报错)
     // ============================================================
     async function renderFriends() {
       dataContainer.innerHTML = `
         <div class="friend-container">
           <div class="search-friend-box">
-            <input type="text" id="searchFriendId" placeholder="输入好友的专属 ID 搜索...">
+            <input type="text" id="searchFriendInput" placeholder="输入好友的昵称或 ID 搜索...">
             <button id="searchFriendBtn">搜索</button>
           </div>
+          <div id="searchResultArea"></div>
           <h3 style="margin-bottom: 16px; font-size: 16px;">我的好友</h3>
           <div id="friendList">加载中...</div>
         </div>
       `;
 
+      // 搜索事件
       safeBind('searchFriendBtn', 'onclick', async () => {
-        const searchId = document.getElementById('searchFriendId').value.trim();
-        if (!searchId) return alert('请输入要搜索的 ID');
-        if (searchId === currentUser.id) return alert('不能添加自己为好友哦');
+        const keyword = document.getElementById('searchFriendInput').value.trim();
+        if (!keyword) return alert('请输入要搜索的昵称或 ID');
+        if (keyword === currentUser.id) return alert('不能添加自己为好友哦');
 
-        const { data: profile, error } = await supabaseClient.from('user_profiles').select('*').eq('id', searchId).single();
-        
-        if (error || !profile) {
-          alert('未找到该用户，请检查 ID 是否正确。');
+        // 支持模糊搜索昵称 或 精确匹配 ID
+        const { data: profiles, error } = await supabaseClient.from('user_profiles')
+          .select('*')
+          .or(`nickname.ilike.%${keyword}%,id.eq.${keyword.length === 36 ? keyword : '00000000-0000-0000-0000-000000000000'}`)
+          .limit(5);
+
+        if (error) {
+          alert('搜索失败：' + translateError(error.message));
           return;
         }
 
-        const list = document.getElementById('friendList');
-        
-        // 检查是否已经是好友
-        const { data: existing } = await supabaseClient.from('friendships')
-          .select('*')
-          .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${profile.id}),and(user1_id.eq.${profile.id},user2_id.eq.${currentUser.id})`)
-          .single();
+        const resultArea = document.getElementById('searchResultArea');
+        if (!profiles || profiles.length === 0) {
+          resultArea.innerHTML = '<div style="text-align:center; color:#ef4444; padding:10px;">未找到匹配的用户</div>';
+          return;
+        }
 
-        const isFriend = !!existing;
-        const avatar = profile.avatar_url || DEFAULT_AVATAR;
+        // 缓存搜索到的用户，方便点击按钮时提取
+        searchedUsers = profiles;
 
-        list.innerHTML = `
-          <div class="friend-card" style="border: 2px solid #0ea5e9;">
+        resultArea.innerHTML = '';
+        profiles.forEach((p, index) => {
+          const avatar = p.avatar_url || DEFAULT_AVATAR;
+          const div = document.createElement('div');
+          div.className = 'friend-card';
+          div.style.border = '2px solid #0ea5e9';
+          div.innerHTML = `
             <div class="friend-info">
               <img src="${avatar}" class="avatar avatar-md">
               <div class="friend-details">
-                <span class="friend-name">${profile.nickname}</span>
-                <span class="friend-id">ID: ${profile.id}</span>
+                <span class="friend-name">${p.nickname}</span>
+                <span class="friend-id">ID: ${p.id}</span>
               </div>
             </div>
-            <button class="add-friend-btn" ${isFriend ? 'disabled style="background:#e2e8f0; color:#94a3b8;"' : ''} onclick="addFriend('${profile.id}')">
-              ${isFriend ? '已添加' : '加好友'}
-            </button>
-          </div>
-        `;
+            <button class="add-friend-btn" id="add-btn-${index}">加好友</button>
+          `;
+          resultArea.appendChild(div);
+
+          // 安全绑定点击事件
+          safeBind(`add-btn-${index}`, 'onclick', async (e) => {
+            const btn = e.target;
+            btn.innerText = '添加中...';
+            btn.disabled = true;
+            
+            // 检查是否已经是好友
+            const { data: existing } = await supabaseClient.from('friendships')
+              .select('*')
+              .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${p.id}),and(user1_id.eq.${p.id},user2_id.eq.${currentUser.id})`)
+              .single();
+
+            if (existing) {
+              alert('你们已经是好友了！');
+              btn.innerText = '已添加';
+              btn.style.background = '#e2e8f0';
+              btn.style.color = '#94a3b8';
+              return;
+            }
+
+            try {
+              const { error: insertErr } = await supabaseClient.from('friendships').insert([{
+                user1_id: currentUser.id,
+                user2_id: p.id
+              }]);
+              if (insertErr) throw insertErr;
+              alert('添加成功！');
+              renderFriends(); // 刷新列表
+            } catch (err) {
+              alert(translateError(err.message));
+              btn.innerText = '加好友';
+              btn.disabled = false;
+            }
+          });
+        });
       });
 
       // 加载现有好友列表
@@ -832,11 +874,8 @@
       const friendIds = friendships.map(f => f.user1_id === currentUser.id ? f.user2_id : f.user1_id);
       const { data: profiles } = await supabaseClient.from('user_profiles').select('*').in('id', friendIds);
       
-      const profileMap = new Map();
-      profiles?.forEach(p => profileMap.set(p.id, p));
-
       list.innerHTML = '';
-      profiles.forEach(p => {
+      profiles.forEach((p, index) => {
         const avatar = p.avatar_url || DEFAULT_AVATAR;
         const div = document.createElement('div');
         div.className = 'friend-card';
@@ -848,34 +887,20 @@
               <span class="friend-id">ID: ${p.id}</span>
             </div>
           </div>
-          <button class="add-friend-btn" style="background:#0ea5e9; color:white;" onclick="chatWithFriend('${p.id}', '${p.nickname}', '${avatar}')">发消息</button>
+          <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
         `;
         list.appendChild(div);
+
+        // 安全绑定“发消息”点击事件（解决点击无反应的问题）
+        safeBind(`chat-btn-${index}`, 'onclick', () => {
+          currentTab = 'chat';
+          updateTabs();
+          renderChatCenter().then(() => {
+            openChatRoom(p.id, p.nickname, avatar, 'friend_chat');
+          });
+        });
       });
     }
-
-    window.addFriend = async function(friendId) {
-      try {
-        const { error } = await supabaseClient.from('friendships').insert([{
-          user1_id: currentUser.id,
-          user2_id: friendId
-        }]);
-        if (error) throw error;
-        alert('添加成功！');
-        renderFriends();
-      } catch (err) {
-        alert(translateError(err.message));
-      }
-    };
-
-    window.chatWithFriend = function(friendId, nickname, avatar) {
-      currentTab = 'chat';
-      updateTabs();
-      renderChatCenter().then(() => {
-        // 这里我们模拟一个 item_id 用于和好友聊天 (使用固定前缀区分好友聊天)
-        openChatRoom(friendId, nickname, avatar, 'friend_chat');
-      });
-    };
 
     // ============================================================
     // 6. 私信中心
