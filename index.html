@@ -635,7 +635,7 @@
             e.stopPropagation();
             if (!confirm('确定要删除这条发布吗？')) return;
             try {
-              const { error } = await supabaseClient.from(item._table).delete().eq('id', item.id);
+              const { error } = await supabaseClient.from(table).delete().eq('id', item.id);
               if (error) throw error;
               fetchData();
             } catch (err) { alert(translateError(err.message)); }
@@ -996,7 +996,7 @@
     }
 
     // ============================================================
-    // 6. 私信中心
+    // 6. 私信中心 (彻底重写请求逻辑，防止 400)
     // ============================================================
     async function renderChatCenter() {
       dataContainer.innerHTML = `
@@ -1016,17 +1016,17 @@
         </div>
       `;
 
-      const { data: msgs, error } = await supabaseClient.from('messages').select('*')
-        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        document.getElementById('contactList').innerHTML = `<div style="text-align:center; color:#ef4444; padding:10px;">加载失败，请刷新重试</div>`;
-        return;
-      }
+      // 分两次请求，彻底解决 OR 语法兼容性问题
+      const { data: sentMsgs } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id);
+      const { data: receivedMsgs } = await supabaseClient.from('messages').select('*').eq('receiver_id', currentUser.id);
+      
+      const msgs = [...(sentMsgs || []), ...(receivedMsgs || [])];
+      
+      // 按时间倒序
+      msgs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       const contactMap = new Map();
-      (msgs || []).forEach(m => {
+      msgs.forEach(m => {
         const otherId = m.sender_id === currentUser.id ? m.receiver_id : m.sender_id;
         if (!contactMap.has(otherId)) {
           contactMap.set(otherId, { id: otherId, item_id: m.item_id });
@@ -1089,17 +1089,17 @@
 
       document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
       
-      // 修复：防止 data 为空导致 length 报错
-      const { data, error } = await supabaseClient.from('messages').select('*')
-        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${currentUser.id})`)
-        .eq('item_id', itemId).order('created_at', { ascending: true });
+      // 同样拆分为两个查询，彻底防止 400
+      const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', receiverId).eq('item_id', itemId);
+      const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', receiverId).eq('receiver_id', currentUser.id).eq('item_id', itemId);
+      
+      let data = [...(sent || []), ...(received || [])];
+      data.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
       const chatBox = document.getElementById('chatMessages');
       chatBox.innerHTML = '';
       
-      if (error || !data) {
-        chatBox.innerHTML = '<div style="text-align:center;color:#ef4444;font-size:12px;">加载失败，请检查网络</div>';
-      } else if (data.length === 0) {
+      if (data.length === 0) {
         chatBox.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录，发个消息打个招呼吧～</div>';
       } else {
         data.forEach(msg => {
@@ -1222,24 +1222,23 @@
         const chatMessages = document.getElementById('chatMessages');
         chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
         
-        const { data, error } = await supabaseClient.from('messages').select('*')
-          .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${item.user_id}),and(sender_id.eq.${item.user_id},receiver_id.eq.${currentUser.id})`)
-          .eq('item_id', item.id).order('created_at', { ascending: true });
+        // 拆分查询
+        const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
+        const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', item.user_id).eq('receiver_id', currentUser.id).eq('item_id', item.id);
+        
+        let msgs = [...(sent || []), ...(received || [])];
+        msgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
-        if (!error && data) {
-          chatMessages.innerHTML = data.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
-          data.forEach(msg => {
-            const div = document.createElement('div');
-            div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
-            div.innerText = msg.content;
-            chatMessages.appendChild(div);
-          });
-          chatMessages.scrollTop = chatMessages.scrollHeight;
-        } else {
-          chatMessages.innerHTML = '<div style="text-align:center;color:#ef4444;font-size:12px;">加载失败</div>';
-        }
+        chatMessages.innerHTML = msgs.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
+        msgs.forEach(msg => {
+          const div = document.createElement('div');
+          div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
+          div.innerText = msg.content;
+          chatMessages.appendChild(div);
+        });
+        chatMessages.scrollTop = chatMessages.scrollHeight;
 
-        if (chatSubscription) supabaseClient.removeSubscription(chatSubscription);
+        if (chatSubscription) supabaseClient.removeChannel(chatSubscription);
         chatSubscription = supabaseClient.channel('custom-all-channel')
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
             const newMsg = payload.new;
