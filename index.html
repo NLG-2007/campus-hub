@@ -108,6 +108,7 @@
     .add-friend-btn { padding: 8px 16px; background: #e0f2fe; color: #0ea5e9; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .add-friend-btn:hover { background: #bae6fd; }
     .add-friend-btn.danger { background: #fee2e2; color: #ef4444; }
+    .add-friend-btn.danger:hover { background: #fecaca; }
 
     /* 私信中心 */
     .chat-layout { display: flex; height: 600px; background: white; border-radius: 20px; box-shadow: var(--card-shadow); overflow: hidden; }
@@ -634,7 +635,7 @@
             e.stopPropagation();
             if (!confirm('确定要删除这条发布吗？')) return;
             try {
-              const { error } = await supabaseClient.from(table).delete().eq('id', item.id);
+              const { error } = await supabaseClient.from(item._table).delete().eq('id', item.id);
               if (error) throw error;
               fetchData();
             } catch (err) { alert(translateError(err.message)); }
@@ -958,6 +959,8 @@
       list.innerHTML = '';
       profiles.forEach((p, index) => {
         const avatar = p.avatar_url || DEFAULT_AVATAR;
+        const friendRecord = friendships.find(f => (f.user1_id === p.id || f.user2_id === p.id));
+        
         const div = document.createElement('div');
         div.className = 'friend-card';
         div.innerHTML = `
@@ -968,7 +971,10 @@
               <span class="friend-id">ID: ${p.id}</span>
             </div>
           </div>
-          <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
+          <div style="display:flex; gap:8px;">
+            <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
+            <button class="add-friend-btn danger" id="del-btn-${index}">删除</button>
+          </div>
         `;
         list.appendChild(div);
 
@@ -978,6 +984,13 @@
           renderChatCenter().then(() => {
             openChatRoom(p.id, p.nickname, avatar, 'friend_chat');
           });
+        });
+
+        safeBind(`del-btn-${index}`, 'onclick', async () => {
+          if (!confirm(`确定要删除好友 ${p.nickname} 吗？`)) return;
+          const { error } = await supabaseClient.from('friendships').delete().eq('id', friendRecord.id);
+          if (error) alert(translateError(error.message));
+          else renderFriends();
         });
       });
     }
