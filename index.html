@@ -1270,7 +1270,7 @@
 
     safeBind('closeDetailModal', 'onclick', () => {
       document.getElementById('detailModalOverlay').style.display = 'none';
-      if (chatSubscription) { supabaseClient.removeSubscription(chatSubscription); chatSubscription = null; }
+      if (chatSubscription) { supabaseClient.removeChannel(chatSubscription); chatSubscription = null; }
     });
 
     safeBind('tab-lost', 'onclick', () => { currentTab = 'lost'; updateTabs(); fetchData(); });
