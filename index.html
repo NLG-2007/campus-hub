@@ -26,7 +26,6 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; -webkit-font-smoothing: antialiased; }
     .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
     
-    /* 强制头像样式，加上 pointer-events 确保点击生效 */
     .avatar { border-radius: 50%; object-fit: cover; background: #e2e8f0; border: 1px solid #cbd5e1; cursor: pointer; transition: 0.2s; pointer-events: auto !important; }
     .avatar:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
     .avatar-sm { width: 32px; height: 32px; }
@@ -443,13 +442,24 @@
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim();
       if (!email) return alert('请先在上方填入你的注册邮箱，再点击找回密码。');
+      
       const btn = document.getElementById('forgotPwdLink');
       btn.innerText = '发送中...';
+
+      // 写死你的 GitHub Pages 地址，防止自动拼接出错
+      const redirectUrl = "https://nlg-2007.github.io/campus-hub/";
+
       const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + window.location.pathname
+        redirectTo: redirectUrl
       });
-      if (error) { alert(translateError(error.message)); btn.innerText = '忘记密码？'; }
-      else { alert('重置密码的链接已发送到你的邮箱，请查收！'); btn.innerText = '重新发送'; }
+      
+      if (error) { 
+        alert(translateError(error.message)); 
+        btn.innerText = '忘记密码？'; 
+      } else { 
+        alert('重置密码的链接已发送到你的邮箱，请查收（含垃圾箱）！'); 
+        btn.innerText = '重新发送'; 
+      }
     });
 
     safeBind('authForm', 'onsubmit', async (e) => {
