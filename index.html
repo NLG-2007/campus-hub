@@ -266,6 +266,21 @@
     </div>
   </div>
 
+  <!-- 重置密码专属弹窗（仅通过邮件进入时弹出） -->
+  <div class="modal-overlay" id="resetPwdModalOverlay">
+    <div class="modal">
+      <h2 style="text-align:center; margin-bottom:24px;">重置密码</h2>
+      <p style="text-align:center; font-size:13px; color:#64748b; margin-bottom:16px;">请直接输入您的新密码</p>
+      <form id="resetPwdForm">
+        <div class="form-group">
+          <label>新密码</label>
+          <input type="password" id="resetNewPwdInput" required placeholder="至少6位" minlength="6">
+        </div>
+        <button type="submit" class="submit-btn" id="resetPwdSubmitBtn" style="background:#ef4444;">确认修改</button>
+      </form>
+    </div>
+  </div>
+
   <!-- 个人设置弹窗 -->
   <div class="modal-overlay" id="profileModalOverlay">
     <div class="modal">
@@ -346,7 +361,7 @@
 
     function translateError(errorMsg) {
       const msg = errorMsg.toLowerCase();
-      if (msg.includes('email rate limit exceeded')) return `邮件发送太频繁！请等待1小时后再试，或更换网络环境。`;
+      if (msg.includes('email rate limit exceeded')) return `邮件发送太频繁！请等待1小时后再试。`;
       if (msg.includes('null value') || msg.includes('not-null constraint')) {
         const colMatch = errorMsg.match(/column "(.*?)"/);
         return `操作失败：数据库提示 [${colMatch ? colMatch[1] : '未知'}] 字段不能为空。`;
@@ -389,8 +404,16 @@
     safeBind('closeUserProfile', 'onclick', () => document.getElementById('userProfileOverlay').style.display = 'none');
 
     // ============================================================
-    // 2. 认证与资料
+    // 2. 认证与资料 (核心：监听重置密码事件)
     // ============================================================
+    
+    // 监听 Auth 状态变化，如果检测到 recovery 事件，就弹出重置密码窗
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        document.getElementById('resetPwdModalOverlay').style.display = 'flex';
+      }
+    });
+
     async function initUser() {
       const { data: { user } } = await supabaseClient.auth.getUser();
       currentUser = user;
@@ -438,6 +461,7 @@
       }
     }
 
+    // 发送重置邮件
     safeBind('forgotPwdLink', 'onclick', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim();
@@ -446,7 +470,6 @@
       const btn = document.getElementById('forgotPwdLink');
       btn.innerText = '发送中...';
 
-      // 写死你的 GitHub Pages 地址，防止自动拼接出错
       const redirectUrl = "https://nlg-2007.github.io/campus-hub/";
 
       const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
@@ -462,6 +485,7 @@
       }
     });
 
+    // 登录/注册
     safeBind('authForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value;
@@ -493,6 +517,27 @@
 
     safeBind('closeAuthModal', 'onclick', () => document.getElementById('authModalOverlay').style.display = 'none');
     safeBind('closeProfileModal', 'onclick', () => document.getElementById('profileModalOverlay').style.display = 'none');
+
+    // 专属重置密码提交
+    safeBind('resetPwdForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      const newPwd = document.getElementById('resetNewPwdInput').value;
+      const btn = document.getElementById('resetPwdSubmitBtn');
+      btn.innerText = '提交中...';
+      btn.disabled = true;
+
+      const { error } = await supabaseClient.auth.updateUser({ password: newPwd });
+      if (error) {
+        alert(translateError(error.message));
+        btn.innerText = '确认修改';
+        btn.disabled = false;
+      } else {
+        alert('密码重置成功！请使用新密码登录。');
+        document.getElementById('resetPwdModalOverlay').style.display = 'none';
+        await supabaseClient.auth.signOut();
+        location.reload();
+      }
+    });
 
     safeBind('avatarFileInput', 'onchange', (e) => {
       const file = e.target.files[0];
@@ -542,6 +587,7 @@
       }
     });
 
+    // 修改密码（正常已登录状态）
     safeBind('passwordForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const oldPwd = document.getElementById('oldPasswordInput').value;
