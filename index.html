@@ -186,7 +186,8 @@
       <button class="close-btn" id="closeUserProfile">&times;</button>
       <img id="viewUserAvatar" class="avatar avatar-lg" style="margin: 0 auto 16px;">
       <h2 id="viewUserNickname" style="margin-bottom: 8px;"></h2>
-      <p style="color:#64748b; font-size:14px; margin-bottom:20px; font-family:monospace;" id="viewUserId"></p>
+      <!-- 隐藏ID，展示个性签名 -->
+      <p style="color:#64748b; font-size:14px; margin-bottom:20px; min-height: 20px;" id="viewUserBio"></p>
       <button class="submit-btn" id="viewUserChatBtn" style="background:#0ea5e9;">发消息</button>
     </div>
   </div>
@@ -266,7 +267,7 @@
     </div>
   </div>
 
-  <!-- 重置密码专属弹窗（仅通过邮件进入时弹出） -->
+  <!-- 重置密码专属弹窗 -->
   <div class="modal-overlay" id="resetPwdModalOverlay">
     <div class="modal">
       <h2 style="text-align:center; margin-bottom:24px;">重置密码</h2>
@@ -274,7 +275,7 @@
       <form id="resetPwdForm">
         <div class="form-group">
           <label>新密码</label>
-          <input type="password" id="resetNewPwdInput" required placeholder="至少6位" minlength="6">
+          <input type="password" id="resetNewPwdInput" required placeholder="至少6位，不能与旧密码相同" minlength="6">
         </div>
         <button type="submit" class="submit-btn" id="resetPwdSubmitBtn" style="background:#ef4444;">确认修改</button>
       </form>
@@ -303,10 +304,14 @@
           <input type="text" id="nicknameInput" required placeholder="输入昵称" maxlength="12">
         </div>
         <div class="form-group">
-          <label>我的专属 ID（好友搜索用）</label>
+          <label>个性签名</label>
+          <input type="text" id="bioInput" placeholder="写一句个性签名（可选）" maxlength="40">
+        </div>
+        <div class="form-group">
+          <label>我的专属 ID（好友搜索用，仅自己可见）</label>
           <input type="text" id="myIdInput" readonly style="background:#f1f5f9; color:#64748b; cursor:not-allowed;">
         </div>
-        <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存昵称与头像</button>
+        <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存个人资料</button>
       </form>
 
       <hr style="border:none; border-top:1px dashed #cbd5e1; margin:20px 0;">
@@ -362,6 +367,7 @@
     function translateError(errorMsg) {
       const msg = errorMsg.toLowerCase();
       if (msg.includes('email rate limit exceeded')) return `邮件发送太频繁！请等待1小时后再试。`;
+      if (msg.includes('new password should be different')) return `新密码不能与原密码相同，请换一个。`;
       if (msg.includes('null value') || msg.includes('not-null constraint')) {
         const colMatch = errorMsg.match(/column "(.*?)"/);
         return `操作失败：数据库提示 [${colMatch ? colMatch[1] : '未知'}] 字段不能为空。`;
@@ -371,6 +377,18 @@
       if (msg.includes('duplicate key value')) return `该昵称或ID已被占用，请换一个吧。`;
       if (msg.includes('invalid login credentials')) return `原密码错误，请重试。`;
       return `操作失败：${errorMsg}`;
+    }
+
+    // 检查是否为好友
+    async function checkIsFriend(targetUserId) {
+      if (!currentUser) return false;
+      if (currentUser.id === targetUserId) return true;
+      const { data } = await supabaseClient.from('friendships')
+        .select('*')
+        .eq('status', 'accepted')
+        .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUserId}),and(user1_id.eq.${targetUserId},user2_id.eq.${currentUser.id})`)
+        .single();
+      return !!data;
     }
 
     // 查看个人主页
@@ -388,10 +406,23 @@
       const avatar = p.avatar_url || DEFAULT_AVATAR;
       document.getElementById('viewUserAvatar').src = avatar;
       document.getElementById('viewUserNickname').innerText = p.nickname;
-      document.getElementById('viewUserId').innerText = `ID: ${p.id}`;
+      
+      // 隐藏ID，展示个性签名（没有就是空白）
+      document.getElementById('viewUserBio').innerText = p.bio || '';
+      
       document.getElementById('userProfileOverlay').style.display = 'flex';
 
-      safeBind('viewUserChatBtn', 'onclick', () => {
+      safeBind('viewUserChatBtn', 'onclick', async () => {
+        // 检查是否为好友
+        const isFriend = await checkIsFriend(p.id);
+        if (!isFriend) {
+          alert('你们尚未成为好友，请先到“好友”页面搜索并申请添加对方为好友！');
+          document.getElementById('userProfileOverlay').style.display = 'none';
+          currentTab = 'friend';
+          updateTabs();
+          fetchData();
+          return;
+        }
         document.getElementById('userProfileOverlay').style.display = 'none';
         currentTab = 'chat';
         updateTabs();
@@ -404,10 +435,8 @@
     safeBind('closeUserProfile', 'onclick', () => document.getElementById('userProfileOverlay').style.display = 'none');
 
     // ============================================================
-    // 2. 认证与资料 (核心：监听重置密码事件)
+    // 2. 认证与资料
     // ============================================================
-    
-    // 监听 Auth 状态变化，如果检测到 recovery 事件，就弹出重置密码窗
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         document.getElementById('resetPwdModalOverlay').style.display = 'flex';
@@ -415,13 +444,18 @@
     });
 
     async function initUser() {
+      const hash = window.location.hash;
+      if (hash && hash.includes('type=recovery')) {
+        document.getElementById('resetPwdModalOverlay').style.display = 'flex';
+      }
+      
       const { data: { user } } = await supabaseClient.auth.getUser();
       currentUser = user;
       
       if (currentUser) {
         const { data: profile } = await supabaseClient.from('user_profiles').select('*').eq('id', currentUser.id).single();
         userProfile = profile;
-        if (!userProfile) {
+        if (!userProfile && !(hash && hash.includes('type=recovery'))) {
           document.getElementById('profileModalOverlay').style.display = 'flex';
           document.getElementById('nicknameInput').value = currentUser.email.split('@')[0];
         }
@@ -448,6 +482,7 @@
         safeBind('userInfoBtn', 'onclick', () => {
           document.getElementById('profileAvatarPreview').src = avatar;
           document.getElementById('nicknameInput').value = displayName;
+          document.getElementById('bioInput').value = userProfile && userProfile.bio ? userProfile.bio : '';
           document.getElementById('myIdInput').value = currentUser.id;
           document.getElementById('profileModalOverlay').style.display = 'flex';
         });
@@ -461,7 +496,6 @@
       }
     }
 
-    // 发送重置邮件
     safeBind('forgotPwdLink', 'onclick', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim();
@@ -485,7 +519,6 @@
       }
     });
 
-    // 登录/注册
     safeBind('authForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value;
@@ -518,7 +551,6 @@
     safeBind('closeAuthModal', 'onclick', () => document.getElementById('authModalOverlay').style.display = 'none');
     safeBind('closeProfileModal', 'onclick', () => document.getElementById('profileModalOverlay').style.display = 'none');
 
-    // 专属重置密码提交
     safeBind('resetPwdForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const newPwd = document.getElementById('resetNewPwdInput').value;
@@ -531,6 +563,7 @@
         alert(translateError(error.message));
         btn.innerText = '确认修改';
         btn.disabled = false;
+        return;
       } else {
         alert('密码重置成功！请使用新密码登录。');
         document.getElementById('resetPwdModalOverlay').style.display = 'none';
@@ -552,8 +585,9 @@
     safeBind('profileForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const nickname = document.getElementById('nicknameInput').value.trim();
+      const bio = document.getElementById('bioInput').value.trim();
       if (nickname.length < 2) return alert('昵称至少2个字');
-      if (BANNED_WORDS.some(w => nickname.includes(w))) return alert('该昵称包含违规词汇，请换一个。');
+      if (BANNED_WORDS.some(w => nickname.includes(w) || bio.includes(w))) return alert('昵称或签名包含违规词汇，请修改。');
 
       const btn = document.getElementById('nicknameSubmitBtn');
       btn.innerText = '保存中...';
@@ -573,21 +607,20 @@
         }
 
         if (userProfile) {
-          const { error } = await supabaseClient.from('user_profiles').update({ nickname, avatar_url: avatarUrl }).eq('id', currentUser.id);
+          const { error } = await supabaseClient.from('user_profiles').update({ nickname, avatar_url: avatarUrl, bio }).eq('id', currentUser.id);
           if (error) throw error;
         } else {
-          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname, avatar_url: avatarUrl }]);
+          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname, avatar_url: avatarUrl, bio }]);
           if (error) throw error;
         }
         alert('个人资料已更新！'); location.reload();
       } catch (err) {
         alert(translateError(err.message));
-        btn.innerText = '保存昵称与头像';
+        btn.innerText = '保存个人资料';
         btn.disabled = false;
       }
     });
 
-    // 修改密码（正常已登录状态）
     safeBind('passwordForm', 'onsubmit', async (e) => {
       e.preventDefault();
       const oldPwd = document.getElementById('oldPasswordInput').value;
@@ -695,7 +728,7 @@
             e.stopPropagation();
             if (!confirm('确定要删除这条发布吗？')) return;
             try {
-              const { error } = await supabaseClient.from(table).delete().eq('id', item.id);
+              const { error } = await supabaseClient.from('lost_found').delete().eq('id', item.id);
               if (error) throw error;
               fetchData();
             } catch (err) { alert(translateError(err.message)); }
@@ -1268,41 +1301,47 @@
       document.getElementById('detailModalOverlay').style.display = 'flex';
 
       if (currentUser && currentUser.id !== item.user_id) {
-        document.getElementById('chat-area').style.display = 'block';
-        currentChatItemId = item.id;
-        currentReceiverId = item.user_id;
-        
-        const chatMessages = document.getElementById('chatMessages');
-        chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
-        
-        const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
-        const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', item.user_id).eq('receiver_id', currentUser.id).eq('item_id', item.id);
-        
-        let msgs = [...(sent || []), ...(received || [])];
-        msgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        // 检查是否为好友，未加好友不能直接私聊
+        const isFriend = await checkIsFriend(item.user_id);
+        if (!isFriend) {
+          document.getElementById('chat-area').style.display = 'none';
+          alert('你们尚未成为好友，请先到“好友”页面申请添加对方为好友后再私聊！');
+        } else {
+          document.getElementById('chat-area').style.display = 'block';
+          currentChatItemId = item.id;
+          currentReceiverId = item.user_id;
+          
+          const chatMessages = document.getElementById('chatMessages');
+          chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
+          
+          const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
+          const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', item.user_id).eq('receiver_id', currentUser.id).eq('item_id', item.id);
+          
+          let msgs = [...(sent || []), ...(received || [])];
+          msgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
-        chatMessages.innerHTML = msgs.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
-        msgs.forEach(msg => {
-          const div = document.createElement('div');
-          div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
-          div.innerText = msg.content;
-          chatMessages.appendChild(div);
-        });
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+          chatMessages.innerHTML = msgs.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
+          msgs.forEach(msg => {
+            const div = document.createElement('div');
+            div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
+            div.innerText = msg.content;
+            chatMessages.appendChild(div);
+          });
+          chatMessages.scrollTop = chatMessages.scrollHeight;
 
-        if (chatSubscription) supabaseClient.removeChannel(chatSubscription);
-        chatSubscription = supabaseClient.channel('custom-all-channel')
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-            const newMsg = payload.new;
-            if (newMsg.item_id === item.id && (newMsg.sender_id === currentUser.id || newMsg.sender_id === item.user_id)) {
-              const div = document.createElement('div');
-              div.className = `chat-msg ${newMsg.sender_id === currentUser.id ? 'me' : 'other'}`;
-              div.innerText = newMsg.content;
-              chatMessages.appendChild(div);
-              chatMessages.scrollTop = chatMessages.scrollHeight;
-            }
-          }).subscribe();
-
+          if (chatSubscription) supabaseClient.removeChannel(chatSubscription);
+          chatSubscription = supabaseClient.channel('custom-all-channel')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+              const newMsg = payload.new;
+              if (newMsg.item_id === item.id && (newMsg.sender_id === currentUser.id || newMsg.sender_id === item.user_id)) {
+                const div = document.createElement('div');
+                div.className = `chat-msg ${newMsg.sender_id === currentUser.id ? 'me' : 'other'}`;
+                div.innerText = newMsg.content;
+                chatMessages.appendChild(div);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+              }
+            }).subscribe();
+        }
       } else {
         document.getElementById('chat-area').style.display = 'none';
       }
