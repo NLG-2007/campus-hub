@@ -66,6 +66,7 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
+    /* 八卦区 */
     .gossip-container { max-width: 800px; margin: 0 auto; background: white; border-radius: 20px; padding: 24px; box-shadow: var(--card-shadow); }
     .gossip-input-area { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
     .gossip-input-area textarea { width: 100%; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; resize: none; font-family: inherit; font-size: 15px; outline: none; background: #f8fafc; transition: 0.2s; }
@@ -81,6 +82,7 @@
     .gossip-user-name:hover { color: #8b5cf6; text-decoration: underline; }
     
     .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; margin-bottom: 12px; margin-left: 48px; }
+    .gossip-media { max-width: 100%; max-height: 300px; border-radius: 12px; margin-bottom: 12px; margin-left: 48px; display: block; }
     
     .del-btn { background: none; border: none; color: #ef4444; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: 0.2s; }
     .del-btn:hover { background: #fee2e2; }
@@ -246,7 +248,7 @@
         <div class="chat-input-area" style="display:flex; gap:8px; align-items:center;">
           <label class="media-upload-btn" title="发送图片或视频">
             📎
-            <input type="file" id="chatMediaInput" accept="image/*,video/*" style="display:none;">
+            <input type="file" id="detailChatMediaInput" accept="image/*,video/*" style="display:none;">
           </label>
           <input type="text" id="chatInput" placeholder="发送私信..." style="flex-grow:1; padding:12px; border:1px solid #cbd5e1; border-radius:8px; outline:none;">
           <button id="sendChatBtn" style="padding:0 20px; background:var(--primary-gradient); color:white; border:none; border-radius:8px; cursor:pointer;">发送</button>
@@ -373,6 +375,12 @@
     function safeBind(id, event, func) {
       const el = document.getElementById(id);
       if (el) el[event] = func;
+    }
+
+    // 安全设置 innerHTML
+    function safeSetHTML(id, html) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
     }
 
     function translateError(errorMsg) {
@@ -665,16 +673,18 @@
     // ============================================================
     async function fetchData() {
       if ((!currentUser && currentTab === 'mine') || (!currentUser && currentTab === 'chat') || (!currentUser && currentTab === 'friend')) {
-        dataContainer.innerHTML = '';
-        emptyState.style.display = 'block';
-        emptyState.innerText = '请先登录 🙋';
+        safeSetHTML('data-container', '');
+        if (emptyState) {
+          emptyState.style.display = 'block';
+          emptyState.innerText = '请先登录 🙋';
+        }
         return;
       }
 
-      loadingEl.style.display = 'block';
-      emptyState.style.display = 'none';
-      dataContainer.innerHTML = '';
-      publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine' || currentTab === 'chat' || currentTab === 'friend') ? 'none' : 'flex';
+      if (loadingEl) loadingEl.style.display = 'block';
+      if (emptyState) emptyState.style.display = 'none';
+      safeSetHTML('data-container', '');
+      if (publishArea) publishArea.style.display = (currentTab === 'gossip' || currentTab === 'mine' || currentTab === 'chat' || currentTab === 'friend') ? 'none' : 'flex';
       
       try {
         if (currentTab === 'gossip') {
@@ -699,18 +709,18 @@
       } catch (err) {
         alert(translateError(err.message));
       } finally {
-        loadingEl.style.display = 'none';
+        if (loadingEl) loadingEl.style.display = 'none';
       }
     }
 
     function renderCards() {
       if (!allItems || allItems.length === 0) {
-        dataContainer.innerHTML = '';
-        emptyState.style.display = 'block';
+        safeSetHTML('data-container', '');
+        if (emptyState) emptyState.style.display = 'block';
         return;
       }
-      emptyState.style.display = 'none';
-      dataContainer.innerHTML = '';
+      if (emptyState) emptyState.style.display = 'none';
+      safeSetHTML('data-container', '');
       
       const grid = document.createElement('div');
       grid.className = 'cards-grid';
@@ -746,14 +756,15 @@
         card.onclick = () => openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
         grid.appendChild(card);
       });
-      dataContainer.appendChild(grid);
+      const container = document.getElementById('data-container');
+      if (container) container.appendChild(grid);
     }
 
     // ============================================================
-    // 4. 八卦区
+    // 4. 八卦区 (支持图片和视频)
     // ============================================================
     async function renderGossip() {
-      dataContainer.innerHTML = '<div class="gossip-container"><div style="text-align:center; color:#94a3b8;">加载中...</div></div>';
+      safeSetHTML('data-container', '<div class="gossip-container"><div style="text-align:center; color:#94a3b8;">加载中...</div></div>');
       
       const { data: gossips, error } = await supabaseClient.from('gossip').select('*').order('created_at', { ascending: false });
       if (error) throw error;
@@ -763,66 +774,99 @@
       container.innerHTML = `
         <div class="gossip-input-area">
           <textarea id="gossipInput" rows="3" placeholder="今天有什么八卦？或者想吐槽点什么..."></textarea>
-          <button id="sendGossipBtn">发布八卦</button>
+          <div style="display:flex; align-items:center; gap:12px; align-self:flex-end;">
+            <label class="media-upload-btn" title="上传图片或视频" style="width:auto; border-radius:20px; padding:0 12px; height:36px; font-size:14px;">
+              📎 图片/视频
+              <input type="file" id="gossipMediaFile" accept="image/*,video/*" style="display:none;">
+            </label>
+            <span id="gossipFilePreview" style="font-size:12px; color:#64748b;"></span>
+            <button id="sendGossipBtn">发布八卦</button>
+          </div>
         </div>
         <div class="gossip-list" id="gossipList"></div>
       `;
-      dataContainer.innerHTML = '';
-      dataContainer.appendChild(container);
+      safeSetHTML('data-container', '');
+      const mainContainer = document.getElementById('data-container');
+      if (mainContainer) mainContainer.appendChild(container);
+
+      let gossipMediaFile = null;
+      let gossipMediaType = null;
+
+      safeBind('gossipMediaFile', 'onchange', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > 50 * 1024 * 1024) { alert('文件不能超过 50MB'); e.target.value = ''; return; }
+        gossipMediaFile = file;
+        gossipMediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        const preview = document.getElementById('gossipFilePreview');
+        if (preview) preview.innerText = `已选: ${file.name.slice(0, 15)}...`;
+      });
 
       const list = document.getElementById('gossipList');
-      if (gossips.length === 0) {
-        list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">这里静悄悄的，抢个沙发吧～</div>';
-      } else {
-        for (const msg of gossips) {
-          const item = document.createElement('div');
-          item.className = 'gossip-item';
-          const time = new Date(msg.created_at).toLocaleString('zh-CN', {hour12: false});
-          const displayName = msg.user_nickname || msg.user_email?.split('@')[0] || '匿名用户';
-          const avatar = msg.user_avatar || DEFAULT_AVATAR;
-          
-          const { data: comments } = await supabaseClient.from('gossip_comments').select('*').eq('gossip_id', msg.id).order('created_at', { ascending: true });
-          
-          let commentsHtml = '';
-          if (comments && comments.length > 0) {
-            commentsHtml = comments.map(c => {
-              const cDelBtn = currentUser && c.user_id === currentUser.id ? `<button class="del-btn" style="position:absolute; right:8px; top:8px;" onclick="deleteComment('${c.id}')">删除</button>` : '';
-              return `
-                <div class="comment-item">
-                  <img src="${c.user_avatar || DEFAULT_AVATAR}" class="avatar avatar-sm" onclick="viewUserProfile('${c.user_id}')">
-                  <div class="comment-content-box">
-                    <strong onclick="viewUserProfile('${c.user_id}')">${c.user_nickname || '匿名'}</strong>
-                    <span style="padding-right:20px;">${c.content}</span>
+      if (list) {
+        if (gossips.length === 0) {
+          list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">这里静悄悄的，抢个沙发吧～</div>';
+        } else {
+          for (const msg of gossips) {
+            const item = document.createElement('div');
+            item.className = 'gossip-item';
+            const time = new Date(msg.created_at).toLocaleString('zh-CN', {hour12: false});
+            const displayName = msg.user_nickname || msg.user_email?.split('@')[0] || '匿名用户';
+            const avatar = msg.user_avatar || DEFAULT_AVATAR;
+            
+            const { data: comments } = await supabaseClient.from('gossip_comments').select('*').eq('gossip_id', msg.id).order('created_at', { ascending: true });
+            
+            let commentsHtml = '';
+            if (comments && comments.length > 0) {
+              commentsHtml = comments.map(c => {
+                const cDelBtn = currentUser && c.user_id === currentUser.id ? `<button class="del-btn" style="position:absolute; right:8px; top:8px;" onclick="deleteComment('${c.id}')">删除</button>` : '';
+                return `
+                  <div class="comment-item">
+                    <img src="${c.user_avatar || DEFAULT_AVATAR}" class="avatar avatar-sm" onclick="viewUserProfile('${c.user_id}')">
+                    <div class="comment-content-box">
+                      <strong onclick="viewUserProfile('${c.user_id}')">${c.user_nickname || '匿名'}</strong>
+                      <span style="padding-right:20px;">${c.content}</span>
+                    </div>
+                    ${cDelBtn}
                   </div>
-                  ${cDelBtn}
+                `;
+              }).join('');
+            }
+
+            const mainDelBtn = currentUser && msg.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteGossip('${msg.id}')">删除</button>` : '';
+
+            let mediaHtml = '';
+            if (msg.media_url) {
+              if (msg.media_type === 'video') {
+                mediaHtml = `<video src="${msg.media_url}" class="gossip-media" controls></video>`;
+              } else {
+                mediaHtml = `<img src="${msg.media_url}" class="gossip-media">`;
+              }
+            }
+
+            item.innerHTML = `
+              <div class="gossip-header">
+                <div class="gossip-user" onclick="viewUserProfile('${msg.user_id}')">
+                  <img src="${avatar}" class="avatar avatar-sm">
+                  <div class="gossip-user-info">
+                    <span class="gossip-user-name">${displayName}</span>
+                    <span style="font-size:11px;">${time}</span>
+                  </div>
                 </div>
-              `;
-            }).join('');
+                ${mainDelBtn}
+              </div>
+              <div class="gossip-content">${msg.content || ''}</div>
+              ${mediaHtml}
+              <div class="comment-area">
+                ${commentsHtml}
+                <div class="comment-input-box">
+                  <input type="text" id="comment-input-${msg.id}" placeholder="回复一下...">
+                  <button onclick="submitComment('${msg.id}')">回复</button>
+                </div>
+              </div>
+            `;
+            list.appendChild(item);
           }
-
-          const mainDelBtn = currentUser && msg.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteGossip('${msg.id}')">删除</button>` : '';
-
-          item.innerHTML = `
-            <div class="gossip-header">
-              <div class="gossip-user" onclick="viewUserProfile('${msg.user_id}')">
-                <img src="${avatar}" class="avatar avatar-sm">
-                <div class="gossip-user-info">
-                  <span class="gossip-user-name">${displayName}</span>
-                  <span style="font-size:11px;">${time}</span>
-                </div>
-              </div>
-              ${mainDelBtn}
-            </div>
-            <div class="gossip-content">${msg.content}</div>
-            <div class="comment-area">
-              ${commentsHtml}
-              <div class="comment-input-box">
-                <input type="text" id="comment-input-${msg.id}" placeholder="回复一下...">
-                <button onclick="submitComment('${msg.id}')">回复</button>
-              </div>
-            </div>
-          `;
-          list.appendChild(item);
         }
       }
 
@@ -833,19 +877,31 @@
           if (!userProfile) { alert('请先设置你的昵称！'); document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
           
           const input = document.getElementById('gossipInput');
-          const content = input.value.trim();
-          if (!content) return;
+          const content = input ? input.value.trim() : '';
+          if (!content && !gossipMediaFile) return;
           
           sendBtn.innerText = '发送中...';
           sendBtn.disabled = true;
 
           try {
+            let mediaUrl = null;
+            if (gossipMediaFile) {
+              const fileExt = gossipMediaFile.name.split('.').pop();
+              const fileName = `gossip-${currentUser.id}-${Date.now()}.${fileExt}`;
+              const { error: uploadError } = await supabaseClient.storage.from('images').upload(fileName, gossipMediaFile);
+              if (uploadError) throw uploadError;
+              const { data: { publicUrl } } = supabaseClient.storage.from('images').getPublicUrl(fileName);
+              mediaUrl = publicUrl;
+            }
+
             const { error } = await supabaseClient.from('gossip').insert([{
               user_id: currentUser.id,
               user_email: currentUser.email,
               user_nickname: userProfile.nickname,
               user_avatar: userProfile.avatar_url,
-              content: content
+              content: content,
+              media_url: mediaUrl,
+              media_type: gossipMediaType
             }]);
             if (error) throw error;
             fetchData(); 
@@ -881,12 +937,12 @@
       if (!userProfile) { alert('请先设置昵称！'); document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
       
       const input = document.getElementById(`comment-input-${gossipId}`);
+      if (!input) return;
       const content = input.value.trim();
       if (!content) return;
 
       const btn = input.nextElementSibling;
-      btn.innerText = '...';
-      btn.disabled = true;
+      if (btn) { btn.innerText = '...'; btn.disabled = true; }
 
       try {
         const { error } = await supabaseClient.from('gossip_comments').insert([{
@@ -900,8 +956,7 @@
         fetchData(); 
       } catch (err) {
         alert(translateError(err.message));
-        btn.innerText = '回复';
-        btn.disabled = false;
+        if (btn) { btn.innerText = '回复'; btn.disabled = false; }
       }
     };
 
@@ -909,7 +964,7 @@
     // 5. 好友功能
     // ============================================================
     async function renderFriends() {
-      dataContainer.innerHTML = `
+      safeSetHTML('data-container', `
         <div class="friend-container">
           <div class="search-friend-box">
             <input type="text" id="searchFriendInput" placeholder="输入好友的昵称或 ID 搜索...">
@@ -923,7 +978,7 @@
           <h3 style="margin-top:20px; margin-bottom: 16px; font-size: 16px;">👥 我的好友</h3>
           <div id="friendList">加载中...</div>
         </div>
-      `;
+      `);
 
       safeBind('searchFriendBtn', 'onclick', async () => {
         const keyword = document.getElementById('searchFriendInput').value.trim();
@@ -941,6 +996,7 @@
         }
 
         const resultArea = document.getElementById('searchResultArea');
+        if (!resultArea) return;
         if (!profiles || profiles.length === 0) {
           resultArea.innerHTML = '<div style="text-align:center; color:#ef4444; padding:10px;">未找到匹配的用户</div>';
           return;
@@ -1006,38 +1062,40 @@
         .select('*').eq('user2_id', currentUser.id).eq('status', 'pending');
         
       const reqList = document.getElementById('friendRequestList');
-      if (!requests || requests.length === 0) {
-        reqList.innerHTML = '<div style="color:#94a3b8; font-size:14px; padding:10px;">暂无好友申请</div>';
-      } else {
-        const reqIds = requests.map(r => r.user1_id);
-        const { data: reqProfiles } = await supabaseClient.from('user_profiles').select('*').in('id', reqIds);
-        
-        reqList.innerHTML = '';
-        requests.forEach(req => {
-          const p = reqProfiles.find(prof => prof.id === req.user1_id);
-          if (!p) return;
-          const avatar = p.avatar_url || DEFAULT_AVATAR;
-          const div = document.createElement('div');
-          div.className = 'friend-card';
-          div.innerHTML = `
-            <div class="friend-info">
-              <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
-              <div class="friend-details">
-                <span class="friend-name" onclick="viewUserProfile('${p.id}')">${p.nickname}</span>
-                <span class="friend-id" style="color:#0ea5e9;">请求添加你为好友</span>
+      if (reqList) {
+        if (!requests || requests.length === 0) {
+          reqList.innerHTML = '<div style="color:#94a3b8; font-size:14px; padding:10px;">暂无好友申请</div>';
+        } else {
+          const reqIds = requests.map(r => r.user1_id);
+          const { data: reqProfiles } = await supabaseClient.from('user_profiles').select('*').in('id', reqIds);
+          
+          reqList.innerHTML = '';
+          requests.forEach(req => {
+            const p = reqProfiles.find(prof => prof.id === req.user1_id);
+            if (!p) return;
+            const avatar = p.avatar_url || DEFAULT_AVATAR;
+            const div = document.createElement('div');
+            div.className = 'friend-card';
+            div.innerHTML = `
+              <div class="friend-info">
+                <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
+                <div class="friend-details">
+                  <span class="friend-name" onclick="viewUserProfile('${p.id}')">${p.nickname}</span>
+                  <span class="friend-id" style="color:#0ea5e9;">请求添加你为好友</span>
+                </div>
               </div>
-            </div>
-            <button class="add-friend-btn" id="accept-btn-${req.id}">同意</button>
-          `;
-          reqList.appendChild(div);
+              <button class="add-friend-btn" id="accept-btn-${req.id}">同意</button>
+            `;
+            reqList.appendChild(div);
 
-          safeBind(`accept-btn-${req.id}`, 'onclick', async (e) => {
-            e.target.innerText = '处理中...';
-            const { error } = await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', req.id);
-            if (error) alert(translateError(error.message));
-            else renderFriends(); // 刷新
+            safeBind(`accept-btn-${req.id}`, 'onclick', async (e) => {
+              e.target.innerText = '处理中...';
+              const { error } = await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', req.id);
+              if (error) alert(translateError(error.message));
+              else renderFriends();
+            });
           });
-        });
+        }
       }
 
       const { data: friendships } = await supabaseClient.from('friendships')
@@ -1045,6 +1103,7 @@
         .or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
 
       const list = document.getElementById('friendList');
+      if (!list) return;
       if (!friendships || friendships.length === 0) {
         list.innerHTML = '<div style="text-align:center; padding: 20px; color:#94a3b8;">你还没有正式好友，快去搜索添加吧！</div>';
         return;
@@ -1054,49 +1113,51 @@
       const { data: profiles } = await supabaseClient.from('user_profiles').select('*').in('id', friendIds);
       
       list.innerHTML = '';
-      profiles.forEach((p, index) => {
-        const avatar = p.avatar_url || DEFAULT_AVATAR;
-        const friendRecord = friendships.find(f => (f.user1_id === p.id || f.user2_id === p.id));
-        
-        const div = document.createElement('div');
-        div.className = 'friend-card';
-        div.innerHTML = `
-          <div class="friend-info">
-            <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
-            <div class="friend-details">
-              <span class="friend-name" onclick="viewUserProfile('${p.id}')">${p.nickname}</span>
-              <span class="friend-id">ID: ${p.id}</span>
+      if (profiles) {
+        profiles.forEach((p, index) => {
+          const avatar = p.avatar_url || DEFAULT_AVATAR;
+          const friendRecord = friendships.find(f => (f.user1_id === p.id || f.user2_id === p.id));
+          
+          const div = document.createElement('div');
+          div.className = 'friend-card';
+          div.innerHTML = `
+            <div class="friend-info">
+              <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
+              <div class="friend-details">
+                <span class="friend-name" onclick="viewUserProfile('${p.id}')">${p.nickname}</span>
+                <span class="friend-id">ID: ${p.id}</span>
+              </div>
             </div>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
-            <button class="add-friend-btn danger" id="del-btn-${index}">删除</button>
-          </div>
-        `;
-        list.appendChild(div);
+            <div style="display:flex; gap:8px;">
+              <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
+              <button class="add-friend-btn danger" id="del-btn-${index}">删除</button>
+            </div>
+          `;
+          list.appendChild(div);
 
-        safeBind(`chat-btn-${index}`, 'onclick', () => {
-          currentTab = 'chat';
-          updateTabs();
-          renderChatCenter().then(() => {
-            openChatRoom(p.id, p.nickname, avatar, 'friend_chat');
+          safeBind(`chat-btn-${index}`, 'onclick', () => {
+            currentTab = 'chat';
+            updateTabs();
+            renderChatCenter().then(() => {
+              openChatRoom(p.id, p.nickname, avatar, 'friend_chat');
+            });
+          });
+
+          safeBind(`del-btn-${index}`, 'onclick', async () => {
+            if (!confirm(`确定要删除好友 ${p.nickname} 吗？`)) return;
+            const { error } = await supabaseClient.from('friendships').delete().eq('id', friendRecord.id);
+            if (error) alert(translateError(error.message));
+            else renderFriends();
           });
         });
-
-        safeBind(`del-btn-${index}`, 'onclick', async () => {
-          if (!confirm(`确定要删除好友 ${p.nickname} 吗？`)) return;
-          const { error } = await supabaseClient.from('friendships').delete().eq('id', friendRecord.id);
-          if (error) alert(translateError(error.message));
-          else renderFriends();
-        });
-      });
+      }
     }
 
     // ============================================================
     // 6. 私信中心
     // ============================================================
     async function renderChatCenter() {
-      dataContainer.innerHTML = `
+      safeSetHTML('data-container', `
         <div class="chat-layout">
           <div class="chat-sidebar">
             <div class="chat-sidebar-header">聊天列表</div>
@@ -1111,7 +1172,7 @@
             </div>
           </div>
         </div>
-      `;
+      `);
 
       const { data: sentMsgs } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id);
       const { data: receivedMsgs } = await supabaseClient.from('messages').select('*').eq('receiver_id', currentUser.id);
@@ -1128,6 +1189,7 @@
       });
 
       const list = document.getElementById('contactList');
+      if (!list) return;
       list.innerHTML = '';
       
       if (contactMap.size === 0) {
@@ -1169,6 +1231,7 @@
       currentReceiverId = receiverId;
 
       const main = document.getElementById('chatMain');
+      if (!main) return;
       main.innerHTML = `
         <div class="chat-main-header" onclick="viewUserProfile('${receiverId}')">
           <img src="${avatar}" class="avatar avatar-sm">
@@ -1185,7 +1248,8 @@
         </div>
       `;
 
-      document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
+      const chatMessages = document.getElementById('chatMessages');
+      if (chatMessages) chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
       
       const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', receiverId).eq('item_id', itemId);
       const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', receiverId).eq('receiver_id', currentUser.id).eq('item_id', itemId);
@@ -1194,6 +1258,7 @@
       data.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
       const chatBox = document.getElementById('chatMessages');
+      if (!chatBox) return;
       chatBox.innerHTML = '';
       
       if (data.length === 0) {
@@ -1216,7 +1281,6 @@
         chatBox.scrollTop = chatBox.scrollHeight;
       }
 
-      // 发送媒体消息
       const chatMediaInput = document.getElementById('chatMediaInput');
       if (chatMediaInput) {
         chatMediaInput.onchange = async (e) => {
@@ -1245,8 +1309,9 @@
         };
       }
 
-      document.getElementById('sendChatBtn').onclick = async () => {
+      safeBind('sendChatBtn', 'onclick', async () => {
         const input = document.getElementById('chatInput');
+        if (!input) return;
         const content = input.value.trim();
         if (!content) return;
         input.value = '';
@@ -1255,7 +1320,7 @@
         });
         if (error) alert(translateError(error.message));
         else openChatRoom(receiverId, nickname, avatar, itemId);
-      };
+      });
     }
 
     // ============================================================
@@ -1384,6 +1449,7 @@
           currentReceiverId = item.user_id;
           
           const chatMessages = document.getElementById('chatMessages');
+          if (!chatMessages) return;
           chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
           
           const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
@@ -1429,6 +1495,29 @@
                 chatMessages.scrollTop = chatMessages.scrollHeight;
               }
             }).subscribe();
+
+          const detailMediaInput = document.getElementById('detailChatMediaInput');
+          if (detailMediaInput) {
+            detailMediaInput.onchange = async (e) => {
+              const file = e.target.files[0];
+              if (!file) return;
+              const isVideo = file.type.startsWith('video/');
+              if (file.size > 50 * 1024 * 1024) { alert('文件不能超过 50MB'); e.target.value = ''; return; }
+              
+              const fileExt = file.name.split('.').pop();
+              const fileName = `chat-${currentUser.id}-${Date.now()}.${fileExt}`;
+              alert('正在上传，请稍候...');
+              const { error: uploadError } = await supabaseClient.storage.from('images').upload(fileName, file);
+              if (uploadError) { alert(translateError(uploadError.message)); return; }
+              const { data: { publicUrl } } = supabaseClient.storage.from('images').getPublicUrl(fileName);
+              
+              const { error } = await supabaseClient.from('messages').insert({
+                sender_id: currentUser.id, receiver_id: item.user_id, item_id: item.id,
+                content: '', media_url: publicUrl, media_type: isVideo ? 'video' : 'image'
+              });
+              if (error) alert(translateError(error.message));
+            };
+          }
         }
       } else {
         document.getElementById('chat-area').style.display = 'none';
@@ -1437,6 +1526,7 @@
 
     safeBind('sendChatBtn', 'onclick', async () => {
       const input = document.getElementById('chatInput');
+      if (!input) return;
       const content = input.value.trim();
       if (!content) return;
       input.value = '';
