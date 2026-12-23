@@ -82,23 +82,29 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
-    /* 批量操作栏 */
+    /* 批量选择栏 */
     .batch-bar {
-      display: none; align-items: center; gap: 12px; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
       background: white; padding: 10px 16px; border-radius: 12px;
       box-shadow: var(--card-shadow); width: fit-content;
     }
-    .batch-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .batch-bar input[type="checkbox"] { width: 18px; height: 18px; accent-color: #8b5cf6; cursor: pointer; }
+    .select-toggle-btn {
+      padding: 8px 18px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .select-toggle-btn.active { background: #8b5cf6; color: white; border-color: #8b5cf6; }
+    .select-toggle-btn:hover { opacity: 0.9; }
     .batch-del-btn {
-      padding: 6px 16px; background: #fee2e2; color: #ef4444; border: none;
-      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;
+      padding: 8px 18px; background: #fee2e2; color: #ef4444; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
     }
     .batch-del-btn:hover { background: #fecaca; }
+    .select-all-label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .select-all-label input[type="checkbox"] { width: 18px; height: 18px; accent-color: #8b5cf6; cursor: pointer; }
+
     .card-select-checkbox {
       position: absolute; top: 10px; left: 10px; width: 20px; height: 20px;
       accent-color: #8b5cf6; cursor: pointer; z-index: 10;
-      background: white; border-radius: 4px;
     }
 
     .bottom-publish-bar {
@@ -146,6 +152,11 @@
     .del-btn:hover { background: #fee2e2; }
     .preview-container { position: relative; display: inline-block; margin-top: 10px; max-width: 100%; }
     .preview-remove-btn { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: 2px solid white; border-radius: 50%; width: 26px; height: 26px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; }
+
+    /* 多图预览网格 */
+    .multi-preview-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .multi-preview-item { position: relative; width: 90px; height: 90px; border-radius: 8px; overflow: visible; border: 1px solid #e2e8f0; }
+    .multi-preview-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
 
     /* 好友模块 */
     .friend-container { width: 100%; }
@@ -208,6 +219,25 @@
       box-shadow: 0 10px 40px rgba(0,0,0,0.5); object-fit: contain;
     }
 
+    /* 详情多图轮播 */
+    .detail-image-wrapper { position: relative; display: inline-block; width: 100%; margin-top: 10px; }
+    .detail-image-wrapper img { width: 100%; border-radius: 12px; display: block; cursor: zoom-in; }
+    .detail-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      background: rgba(0,0,0,0.5); color: white; border: none;
+      width: 36px; height: 36px; border-radius: 50%; font-size: 18px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      z-index: 10;
+    }
+    .detail-arrow:hover { background: rgba(0,0,0,0.75); }
+    .detail-arrow.left { left: 10px; }
+    .detail-arrow.right { right: 10px; }
+    .detail-img-counter {
+      position: absolute; bottom: 10px; right: 10px;
+      background: rgba(0,0,0,0.6); color: white; font-size: 12px;
+      padding: 2px 8px; border-radius: 10px;
+    }
+
     .anon-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; cursor: pointer; user-select: none; }
     .anon-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: #8b5cf6; cursor: pointer; }
 
@@ -229,9 +259,7 @@
       display: flex; align-items: center; justify-content: center;
     }
     .emoji-close-btn:hover { background: #fee2e2; color: #ef4444; }
-    .emoji-grid {
-      display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start;
-    }
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
     .emoji-grid span {
       font-size: 20px; cursor: pointer; text-align: center;
       padding: 4px; border-radius: 6px; line-height: 1;
@@ -329,12 +357,9 @@
           <label class="anon-label"><input type="checkbox" id="itemAnonymous"> 匿名发布（图片下方将开启匿名留言）</label>
         </div>
         <div class="form-group">
-          <label>上传图片（可选，最高 10MB，自动压缩）</label>
-          <input type="file" id="itemImageFile" accept="image/*">
-          <div class="preview-container" id="imagePreviewContainer" style="display:none;">
-            <img id="imagePreview" class="img-preview">
-            <button type="button" class="preview-remove-btn" id="removeImageBtn">&times;</button>
-          </div>
+          <label>上传图片（可多选，最多 9 张，自动压缩）</label>
+          <input type="file" id="itemImageFile" accept="image/*" multiple>
+          <div class="multi-preview-grid" id="multiImagePreviewGrid"></div>
         </div>
         <div class="form-group">
           <label>上传视频（可选，最高 50MB，自动生成封面）</label>
@@ -458,6 +483,8 @@
     let currentReceiverId = null;
     let chatSubscription = null;
     let currentEmojiTargetId = null;
+    let isSelectMode = false;
+    let selectedPublishFiles = []; // 多图待上传文件列表
 
     const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
     const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
@@ -836,6 +863,7 @@
 
     function switchTab(tab) {
       currentTab = tab;
+      isSelectMode = false;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       const active = document.getElementById(`nav-${tab}`);
       if (active) active.classList.add('active');
@@ -892,7 +920,13 @@
       items.forEach(item => { item._profile = map.get(item.user_id) || null; });
     }
 
-    // ========== 我的发布：全选 + 批量删除 ==========
+    function getItemImages(item) {
+      let imgs = [];
+      if (Array.isArray(item.image_urls) && item.image_urls.length > 0) imgs = item.image_urls.filter(u => u);
+      else if (item.image_url && !item.image_url.includes('placeholder')) imgs = [item.image_url];
+      return imgs;
+    }
+
     function renderCards() {
       if (!allItems || allItems.length === 0) {
         safeSetHTML('data-container', '');
@@ -906,40 +940,47 @@
       if (currentTab === 'mine') {
         const batchBar = document.createElement('div');
         batchBar.className = 'batch-bar';
-        batchBar.style.display = 'flex';
         batchBar.innerHTML = `
-          <label><input type="checkbox" id="selectAllMine"> 全选</label>
-          <button type="button" class="batch-del-btn" id="batchDeleteMineBtn">删除选中</button>`;
+          <button type="button" class="select-toggle-btn ${isSelectMode ? 'active' : ''}" id="toggleSelectModeBtn">${isSelectMode ? '退出选择' : '选择'}</button>
+          ${isSelectMode ? `<label class="select-all-label"><input type="checkbox" id="selectAllMine"> 全选</label><button type="button" class="batch-del-btn" id="batchDeleteMineBtn">删除选中</button>` : ''}`;
         container.appendChild(batchBar);
 
-        safeBind('selectAllMine', 'onchange', (e) => {
-          const checked = e.target.checked;
-          document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = checked; });
+        safeBind('toggleSelectModeBtn', 'onclick', () => {
+          isSelectMode = !isSelectMode;
+          renderCards();
         });
 
-        safeBind('batchDeleteMineBtn', 'onclick', async () => {
-          const checkedBoxes = Array.from(document.querySelectorAll('.card-select-checkbox:checked'));
-          if (checkedBoxes.length === 0) return alert('请先勾选要删除的信息');
-          if (!confirm(`确定删除选中的 ${checkedBoxes.length} 条信息吗？`)) return;
-          try {
-            const lostIds = [], tradeIds = [];
-            checkedBoxes.forEach(cb => {
-              const [table, id] = cb.dataset.key.split(':');
-              if (table === 'lost_found') lostIds.push(id);
-              else if (table === 'second_hand') tradeIds.push(id);
-            });
-            if (lostIds.length > 0) {
-              const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
-              if (error) throw error;
-            }
-            if (tradeIds.length > 0) {
-              const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
-              if (error) throw error;
-            }
-            alert('删除成功');
-            fetchData();
-          } catch (err) { alert(translateError(err.message)); }
-        });
+        if (isSelectMode) {
+          safeBind('selectAllMine', 'onchange', (e) => {
+            const checked = e.target.checked;
+            document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = checked; });
+          });
+
+          safeBind('batchDeleteMineBtn', 'onclick', async () => {
+            const checkedBoxes = Array.from(document.querySelectorAll('.card-select-checkbox:checked'));
+            if (checkedBoxes.length === 0) return alert('请先勾选要删除的信息');
+            if (!confirm(`确定删除选中的 ${checkedBoxes.length} 条信息吗？`)) return;
+            try {
+              const lostIds = [], tradeIds = [];
+              checkedBoxes.forEach(cb => {
+                const [table, id] = cb.dataset.key.split(':');
+                if (table === 'lost_found') lostIds.push(id);
+                else if (table === 'second_hand') tradeIds.push(id);
+              });
+              if (lostIds.length > 0) {
+                const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
+                if (error) throw error;
+              }
+              if (tradeIds.length > 0) {
+                const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+                if (error) throw error;
+              }
+              alert('删除成功');
+              isSelectMode = false;
+              fetchData();
+            } catch (err) { alert(translateError(err.message)); }
+          });
+        }
       }
 
       const grid = document.createElement('div');
@@ -952,11 +993,11 @@
         const prof = item._profile;
         const displayName = isAnon ? '匿名用户' : (prof ? prof.nickname : (item.user_nickname || '同学'));
         const displayAvatar = isAnon ? DEFAULT_AVATAR : (prof && prof.avatar_url ? prof.avatar_url : DEFAULT_AVATAR);
-        const coverUrl = item.image_url && !item.image_url.includes('placeholder')
-          ? item.image_url
-          : (item.video_cover_url || 'https://via.placeholder.com/300x160?text=暂无封面');
+        const imgs = getItemImages(item);
+        const coverUrl = imgs.length > 0 ? imgs[0] : (item.video_cover_url || 'https://via.placeholder.com/300x160?text=暂无封面');
 
-        if (currentTab === 'mine') {
+        // 仅在「我的发布」进入选择模式时显示勾选框
+        if (currentTab === 'mine' && isSelectMode) {
           const cb = document.createElement('input');
           cb.type = 'checkbox';
           cb.className = 'card-select-checkbox';
@@ -1351,24 +1392,55 @@
       });
     }
 
-    // ========== 发布物品 ==========
+    // ========== 发布物品（多图上传 + 压缩 + 视频封面） ==========
+    function renderMultiImagePreviews() {
+      const grid = document.getElementById('multiImagePreviewGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      selectedPublishFiles.forEach((file, idx) => {
+        const item = document.createElement('div');
+        item.className = 'multi-preview-item';
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        item.appendChild(img);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'preview-remove-btn';
+        rm.innerText = '×';
+        rm.onclick = () => {
+          selectedPublishFiles.splice(idx, 1);
+          renderMultiImagePreviews();
+        };
+        item.appendChild(rm);
+        grid.appendChild(item);
+      });
+    }
+
     safeBind('publishBtn', 'onclick', () => {
       if (!currentUser) return alert('请先登录');
       document.getElementById('modalOverlay').style.display = 'flex';
       publishForm.reset();
-      document.getElementById('imagePreviewContainer').style.display = 'none';
+      selectedPublishFiles = [];
+      renderMultiImagePreviews();
       document.getElementById('videoPreviewContainer').style.display = 'none';
       document.getElementById('itemType').value = currentTab === 'trade' ? 'trade' : 'lost';
       document.getElementById('priceGroup').style.display = document.getElementById('itemType').value === 'trade' ? 'block' : 'none';
     });
     safeBind('closeModal', 'onclick', () => document.getElementById('modalOverlay').style.display = 'none');
     safeBind('itemType', 'onchange', (e) => { document.getElementById('priceGroup').style.display = e.target.value === 'trade' ? 'block' : 'none'; });
+
     safeBind('itemImageFile', 'onchange', (e) => {
-      const file = e.target.files[0]; if (!file) return;
-      if (file.size > 10 * 1024 * 1024) { alert('不超过10MB'); e.target.value = ''; return; }
-      const reader = new FileReader(); reader.onload = (ev) => { document.getElementById('imagePreview').src = ev.target.result; document.getElementById('imagePreviewContainer').style.display = 'inline-block'; }; reader.readAsDataURL(file);
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      for (const file of files) {
+        if (file.size > 10 * 1024 * 1024) { alert(`图片 ${file.name} 超过 10MB`); continue; }
+        if (selectedPublishFiles.length >= 9) { alert('最多选择 9 张图片'); break; }
+        selectedPublishFiles.push(file);
+      }
+      e.target.value = '';
+      renderMultiImagePreviews();
     });
-    safeBind('removeImageBtn', 'onclick', () => { document.getElementById('itemImageFile').value = ''; document.getElementById('imagePreviewContainer').style.display = 'none'; });
+
     safeBind('itemVideoFile', 'onchange', (e) => {
       const file = e.target.files[0]; if (!file) return;
       if (file.size > 50 * 1024 * 1024) { alert('不超过50MB'); e.target.value = ''; return; }
@@ -1383,16 +1455,18 @@
       try {
         const type = document.getElementById('itemType').value;
         const table = type === 'lost' ? 'lost_found' : 'second_hand';
-        let imageUrl = "https://via.placeholder.com/300x160?text=无图", videoUrl = null, videoCoverUrl = null;
+        const uploadedUrls = [];
+        let videoUrl = null, videoCoverUrl = null;
 
-        const imgFile = document.getElementById('itemImageFile').files[0];
-        if (imgFile) {
-          const compressed = await compressImage(imgFile, 1200, 0.75);
-          const fileName = `${currentUser.id}-${Date.now()}.jpg`;
+        // 上传多张图片
+        for (let i = 0; i < selectedPublishFiles.length; i++) {
+          const compressed = await compressImage(selectedPublishFiles[i], 1200, 0.75);
+          const fileName = `${currentUser.id}-${Date.now()}-${i}.jpg`;
           const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, compressed);
           if (upErr) throw upErr;
-          imageUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
+          uploadedUrls.push(supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl);
         }
+
         const vidFile = document.getElementById('itemVideoFile').files[0];
         if (vidFile) {
           const fileName = `video-${currentUser.id}-${Date.now()}.${vidFile.name.split('.').pop()}`;
@@ -1412,7 +1486,8 @@
           user_id: currentUser.id,
           item_name: document.getElementById('itemName').value.trim(),
           description: document.getElementById('itemDesc').value.trim(),
-          image_url: imageUrl,
+          image_url: uploadedUrls[0] || "https://via.placeholder.com/300x160?text=无图",
+          image_urls: uploadedUrls,
           video_url: videoUrl,
           video_cover_url: videoCoverUrl,
           is_anonymous: isAnon,
@@ -1448,22 +1523,48 @@
       if (!input || !input.value.trim()) return;
       const content = input.value.trim();
       input.value = '';
-      const { error } = await supabaseClient.from('anonymous_messages').insert([{
-        item_id: itemId, item_table: itemTable, content
-      }]);
+      const { error } = await supabaseClient.from('anonymous_messages').insert([{ item_id: itemId, item_table: itemTable, content }]);
       if (error) alert(translateError(error.message));
       else loadAnonMessages(itemId, itemTable);
     };
 
-    // ========== 详情弹窗（已删除“查看发布者主页”按钮） ==========
+    // ========== 详情弹窗（多图切换箭头） ==========
+    let detailImageIndex = 0;
+    let detailImageUrls = [];
+
+    window.changeDetailImage = function(delta) {
+      if (!detailImageUrls || detailImageUrls.length <= 1) return;
+      detailImageIndex = (detailImageIndex + delta + detailImageUrls.length) % detailImageUrls.length;
+      const imgEl = document.getElementById('detailMainImage');
+      const counterEl = document.getElementById('detailImgCounter');
+      if (imgEl) imgEl.src = detailImageUrls[detailImageIndex];
+      if (counterEl) counterEl.innerText = `${detailImageIndex + 1} / ${detailImageUrls.length}`;
+    };
+
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
       const isAnon = item.is_anonymous;
       const prof = item._profile;
       const displayName = isAnon ? '匿名用户' : (prof ? prof.nickname : (item.user_nickname || '同学'));
       const displayAvatar = isAnon ? DEFAULT_AVATAR : (prof && prof.avatar_url ? prof.avatar_url : DEFAULT_AVATAR);
-      const showImg = item.image_url && !item.image_url.includes('placeholder') ? item.image_url : null;
-      const showCover = !showImg && item.video_cover_url ? item.video_cover_url : null;
+      const imgs = getItemImages(item);
+      const showCover = imgs.length === 0 && item.video_cover_url ? item.video_cover_url : null;
+
+      detailImageUrls = imgs;
+      detailImageIndex = 0;
+
+      let imagesHtml = '';
+      if (imgs.length > 0) {
+        imagesHtml = `
+          <div class="detail-image-wrapper">
+            <img id="detailMainImage" src="${imgs[0]}" onclick="openLightbox(this.src)">
+            ${imgs.length > 1 ? `
+              <button type="button" class="detail-arrow left" onclick="changeDetailImage(-1)">◀</button>
+              <button type="button" class="detail-arrow right" onclick="changeDetailImage(1)">▶</button>
+              <div class="detail-img-counter" id="detailImgCounter">1 / ${imgs.length}</div>
+            ` : ''}
+          </div>`;
+      }
 
       document.getElementById('detail-content').innerHTML = `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
@@ -1471,7 +1572,7 @@
           <div><strong>${displayName}</strong><div style="font-size:12px; color:#94a3b8;">${new Date(item.created_at).toLocaleString('zh-CN')}</div></div>
         </div>
         <p style="margin-bottom:10px;"><strong>描述：</strong>${item.description || '无'}</p>
-        ${showImg ? `<img src="${showImg}" style="width:100%; border-radius:12px; margin-top:10px; cursor:zoom-in;" onclick="openLightbox('${showImg}')">` : ''}
+        ${imagesHtml}
         ${item.video_url ? `<video src="${item.video_url}" controls ${showCover ? `poster="${showCover}"` : ''} style="width:100%; border-radius:12px; margin-top:10px;"></video>` : ''}
       `;
       document.getElementById('detailModalOverlay').style.display = 'flex';
