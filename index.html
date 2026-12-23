@@ -178,7 +178,7 @@
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
     .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
 
-    /* 灯箱放大 */
+    /* 灯箱 */
     .lightbox-overlay {
       display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(0, 0, 0, 0.9); z-index: 9999;
@@ -189,24 +189,32 @@
       box-shadow: 0 10px 40px rgba(0,0,0,0.5); object-fit: contain;
     }
 
-    /* 匿名复选框 */
-    .anon-label {
-      display: flex; align-items: center; gap: 6px; font-size: 13px;
-      color: #64748b; cursor: pointer; user-select: none;
-    }
+    .anon-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; cursor: pointer; user-select: none; }
     .anon-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: #8b5cf6; cursor: pointer; }
 
-    /* 表情包面板 */
+    /* 表情包面板：可滚动、不溢出 */
     .emoji-picker {
-      display: none; position: absolute; bottom: 52px; left: 10px;
+      display: none; position: fixed;
       background: white; border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.15);
-      grid-template-columns: repeat(6, 1fr); gap: 6px; width: 220px; z-index: 200;
+      padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      grid-template-columns: repeat(6, 1fr); gap: 4px;
+      width: 230px; max-height: 200px; overflow-y: auto; z-index: 3000;
     }
-    .emoji-picker span { font-size: 20px; cursor: pointer; text-align: center; padding: 4px; border-radius: 6px; }
+    .emoji-picker span { font-size: 20px; cursor: pointer; text-align: center; padding: 4px; border-radius: 6px; line-height: 1; }
     .emoji-picker span:hover { background: #f1f5f9; }
-    .emoji-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+    .emoji-btn { background: none; border: none; font-size: 20px; cursor: pointer; padding: 4px 6px; border-radius: 8px; flex-shrink: 0; }
     .emoji-btn:hover { background: #f1f5f9; }
+
+    /* 匿名留言区域 */
+    .anon-message-area {
+      margin-top: 14px; padding: 12px 16px; background: #f8fafc;
+      border-radius: 12px; border: 1px solid #e2e8f0;
+    }
+    .anon-message-title { font-size: 13px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
+    .anon-msg-item { font-size: 13px; padding: 6px 10px; background: white; border-radius: 8px; margin-bottom: 6px; border: 1px solid #f1f5f9; }
+    .anon-msg-input { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+    .anon-msg-input input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; outline: none; }
+    .anon-msg-input button { padding: 8px 16px; background: #6366f1; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 
     @media (max-width: 768px) {
       .app-layout { flex-direction: column; }
@@ -281,7 +289,7 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="anon-label"><input type="checkbox" id="itemAnonymous"> 匿名发布（不显示我的昵称和头像）</label>
+          <label class="anon-label"><input type="checkbox" id="itemAnonymous"> 匿名发布（图片下方将开启匿名留言）</label>
         </div>
         <div class="form-group">
           <label>上传图片（可选，最高 10MB，自动压缩）</label>
@@ -310,10 +318,11 @@
       <button class="close-btn" id="closeDetailModal">&times;</button>
       <h2 id="detailTitle" style="text-align:center; margin-bottom:16px;">详情</h2>
       <div id="detail-content" style="margin-bottom: 20px;"></div>
+      <div id="anon-message-box" style="display:none;"></div>
       <div id="chat-area" style="display:none;">
         <div class="warn-banner">⚠️ 请当面验货，切勿提前转账！</div>
         <div class="chat-box" id="chatMessages"></div>
-        <div class="chat-input-area" style="display:flex; gap:8px; align-items:center; position:relative;">
+        <div class="chat-input-area" style="display:flex; gap:8px; align-items:center;">
           <label class="media-upload-btn">📎<input type="file" id="detailChatMediaInput" accept="image/*,video/*" style="display:none;"></label>
           <button type="button" class="emoji-btn" onclick="toggleEmoji('chatInput')">😀</button>
           <input type="text" id="chatInput" placeholder="发送私信..." style="flex-grow:1; padding:12px; border:1px solid #cbd5e1; border-radius:8px; outline:none;">
@@ -392,7 +401,6 @@
     const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
 
-    // 登录持久化：勾选“记住登录”时永久保存，否则仅在浏览器会话保留
     const localAuthClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage }
     });
@@ -435,38 +443,46 @@
       if (overlay) overlay.style.display = 'none';
     };
 
-    // ========== 表情面板 ==========
+    // ========== 表情面板（可滚动 + 防溢出定位） ==========
     let currentEmojiTargetId = null;
     window.toggleEmoji = function(targetInputId) {
       const picker = document.getElementById('emojiPicker');
-      if (!picker) return;
+      const target = document.getElementById(targetInputId);
+      if (!picker || !target) return;
       if (picker.style.display === 'grid' && currentEmojiTargetId === targetInputId) {
         picker.style.display = 'none';
         currentEmojiTargetId = null;
         return;
       }
       currentEmojiTargetId = targetInputId;
-      const target = document.getElementById(targetInputId);
-      picker.innerHTML = '';
-      EMOJIS.forEach(em => {
-        const span = document.createElement('span');
-        span.innerText = em;
-        span.onclick = () => {
-          if (target) target.value = (target.value || '') + em;
-          picker.style.display = 'none';
-          currentEmojiTargetId = null;
-        };
-        picker.appendChild(span);
-      });
+      if (picker.childElementCount === 0) {
+        EMOJIS.forEach(em => {
+          const span = document.createElement('span');
+          span.innerText = em;
+          span.onclick = () => {
+            const t = document.getElementById(currentEmojiTargetId);
+            if (t) t.value = (t.value || '') + em;
+            picker.style.display = 'none';
+            currentEmojiTargetId = null;
+          };
+          picker.appendChild(span);
+        });
+      }
       const rect = target.getBoundingClientRect();
-      picker.style.position = 'fixed';
-      picker.style.left = Math.min(window.innerWidth - 240, Math.max(10, rect.left)) + 'px';
-      picker.style.top = Math.max(10, rect.top - 210) + 'px';
-      picker.style.bottom = 'auto';
+      const pickerWidth = 230;
+      const pickerHeight = 200;
+      let left = rect.left;
+      if (left + pickerWidth > window.innerWidth - 10) left = window.innerWidth - pickerWidth - 10;
+      if (left < 10) left = 10;
+      let top = rect.top - pickerHeight - 8;
+      if (top < 10) top = rect.bottom + 8;
+      if (top + pickerHeight > window.innerHeight - 10) top = window.innerHeight - pickerHeight - 10;
+      picker.style.left = left + 'px';
+      picker.style.top = top + 'px';
       picker.style.display = 'grid';
     };
 
-    // ========== 图片压缩 ==========
+    // ========== 图片压缩与视频封面 ==========
     function compressImage(file, maxWidth = 1200, quality = 0.75) {
       return new Promise((resolve) => {
         if (!file.type.startsWith('image/')) return resolve(file);
@@ -493,7 +509,6 @@
       });
     }
 
-    // ========== 视频封面截图 ==========
     function captureVideoCover(file) {
       return new Promise((resolve) => {
         if (!file.type.startsWith('video/')) return resolve(null);
@@ -503,9 +518,7 @@
         video.playsInline = true;
         const url = URL.createObjectURL(file);
         video.src = url;
-        video.onloadeddata = () => {
-          video.currentTime = Math.min(0.5, video.duration || 0.5);
-        };
+        video.onloadeddata = () => { video.currentTime = Math.min(0.5, video.duration || 0.5); };
         video.onseeked = () => {
           try {
             const canvas = document.createElement('canvas');
@@ -518,10 +531,7 @@
               if (!blob) return resolve(null);
               resolve(new File([blob], `cover-${Date.now()}.jpg`, { type: 'image/jpeg' }));
             }, 'image/jpeg', 0.75);
-          } catch (err) {
-            URL.revokeObjectURL(url);
-            resolve(null);
-          }
+          } catch (err) { URL.revokeObjectURL(url); resolve(null); }
         };
         video.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
       });
@@ -546,7 +556,7 @@
       if (!currentUser) return false;
       if (currentUser.id === targetUserId) return true;
       const { data } = await supabaseClient.from('friendships')
-        .select('*').eq('status', 'accepted')
+        .select('id').eq('status', 'accepted')
         .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUserId}),and(user1_id.eq.${targetUserId},user2_id.eq.${currentUser.id})`)
         .maybeSingle();
       return !!data;
@@ -628,7 +638,6 @@
       }
     }
 
-    // 发送重置密码邮件通用函数
     async function sendResetEmail(email) {
       if (!email) return alert('请先填入邮箱');
       const redirectUrl = "https://nlg-2007.github.io/campus-hub/";
@@ -637,16 +646,11 @@
       else alert('重置密码链接已发送到你的邮箱，请查收（含垃圾箱）！');
     }
 
-    safeBind('forgotPwdLink', 'onclick', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('authEmail').value.trim();
-      await sendResetEmail(email);
-    });
-
+    safeBind('forgotPwdLink', 'onclick', async (e) => { e.preventDefault(); await sendResetEmail(document.getElementById('authEmail').value.trim()); });
     safeBind('profileForgotPwdLink', 'onclick', async (e) => {
       e.preventDefault();
       if (!currentUser) return alert('请先登录');
-      if (!confirm(`确定要将重置密码邮件发送到 ${currentUser.email} 吗？`)) return;
+      if (!confirm(`确定将重置密码邮件发送到 ${currentUser.email} 吗？`)) return;
       await sendResetEmail(currentUser.email);
     });
 
@@ -655,13 +659,10 @@
       const email = document.getElementById('authEmail').value;
       const password = document.getElementById('authPassword').value;
       const remember = document.getElementById('rememberMeCheck')?.checked;
-
-      // 根据是否勾选记住登录，切换存储介质（永久 local / 临时 session）
       const storage = remember ? window.localStorage : window.sessionStorage;
       supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, storage }
       });
-
       try {
         if (isLoginMode) {
           const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
@@ -779,7 +780,7 @@
     }
     ['lost', 'trade', 'gossip', 'friend', 'chat', 'mine'].forEach(tab => safeBind(`nav-${tab}`, 'onclick', () => switchTab(tab)));
 
-    // ========== 数据加载与卡片 ==========
+    // ========== 数据加载（优化性能：一次性预取资料） ==========
     async function fetchData() {
       if (!currentUser && ['mine', 'chat', 'friend'].includes(currentTab)) {
         safeSetHTML('data-container', '');
@@ -794,8 +795,10 @@
         else if (currentTab === 'chat') await renderChatCenter();
         else if (currentTab === 'friend') await renderFriends();
         else if (currentTab === 'mine') {
-          const res1 = await supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id);
-          const res2 = await supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id);
+          const [res1, res2] = await Promise.all([
+            supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id),
+            supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id)
+          ]);
           allItems = [...(res1.data||[]).map(d=>({...d,_table:'lost_found'})), ...(res2.data||[]).map(d=>({...d,_table:'second_hand'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
           await enrichItemsWithProfiles(allItems);
           renderCards();
@@ -838,7 +841,6 @@
         const prof = item._profile;
         const displayName = isAnon ? '匿名用户' : (prof ? prof.nickname : (item.user_nickname || '同学'));
         const displayAvatar = isAnon ? DEFAULT_AVATAR : (prof && prof.avatar_url ? prof.avatar_url : DEFAULT_AVATAR);
-        // 封面优先：自己上传的图片 -> 视频封面 -> 占位图
         const coverUrl = item.image_url && !item.image_url.includes('placeholder')
           ? item.image_url
           : (item.video_cover_url || 'https://via.placeholder.com/300x160?text=暂无封面');
@@ -887,7 +889,7 @@
                   📎 图片/视频<input type="file" id="gossipMediaFile" accept="image/*,video/*" style="display:none;">
                 </label>
                 <span id="gossipFilePreview" style="font-size:12px; color:#64748b;"></span>
-                <button type="button" id="gossipRemoveFileBtn" class="preview-remove-btn" style="display:none; position:static; width:auto; height:28px; border-radius:14px; padding:0 10px; font-size:12px;">删除已选</button>
+                <button type="button" id="gossipRemoveFileBtn" class="preview-remove-btn" style="display:none; position:static; width:30px; height:30px; border-radius:50%; padding:0;">&times;</button>
                 <button type="button" class="emoji-btn" onclick="toggleEmoji('gossipInput')">😀</button>
                 <label class="anon-label"><input type="checkbox" id="gossipAnonymous"> 匿名发布</label>
               </div>
@@ -926,6 +928,15 @@
       if (!gossips || gossips.length === 0) {
         list.innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8;">这里静悄悄的，发条八卦吧～</div>';
       } else {
+        // 批量查评论，减少请求次数，提升速度
+        const gossipIds = gossips.map(g => g.id);
+        const { data: allComments } = await supabaseClient.from('gossip_comments').select('*').in('gossip_id', gossipIds).order('created_at', { ascending: true });
+        const commentMap = new Map();
+        (allComments || []).forEach(c => {
+          if (!commentMap.has(c.gossip_id)) commentMap.set(c.gossip_id, []);
+          commentMap.get(c.gossip_id).push(c);
+        });
+
         for (const msg of gossips) {
           const item = document.createElement('div');
           item.className = 'gossip-item';
@@ -933,8 +944,8 @@
           const displayName = msg.is_anonymous ? '匿名用户' : (msg.user_nickname || '匿名');
           const avatar = msg.is_anonymous ? DEFAULT_AVATAR : (msg.user_avatar || DEFAULT_AVATAR);
 
-          const { data: comments } = await supabaseClient.from('gossip_comments').select('*').eq('gossip_id', msg.id).order('created_at', { ascending: true });
-          const commentsHtml = (comments || []).map(c => {
+          const comments = commentMap.get(msg.id) || [];
+          const commentsHtml = comments.map(c => {
             const cName = c.is_anonymous ? '匿名用户' : (c.user_nickname || '匿名');
             const cAvatar = c.is_anonymous ? DEFAULT_AVATAR : (c.user_avatar || DEFAULT_AVATAR);
             return `
@@ -1233,7 +1244,7 @@
       });
     }
 
-    // ========== 发布物品（加速 + 视频封面 + 匿名） ==========
+    // ========== 发布物品 ==========
     safeBind('publishBtn', 'onclick', () => {
       if (!currentUser) return alert('请先登录');
       document.getElementById('modalOverlay').style.display = 'flex';
@@ -1281,7 +1292,6 @@
           const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, vidFile);
           if (upErr) throw upErr;
           videoUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
-          // 自动截取视频封面
           const coverFile = await captureVideoCover(vidFile);
           if (coverFile) {
             const coverName = `cover-${currentUser.id}-${Date.now()}.jpg`;
@@ -1310,7 +1320,35 @@
       finally { btn.innerText = '提交发布'; btn.disabled = false; }
     });
 
-    // ========== 详情弹窗（图片可点击放大） ==========
+    // ========== 匿名留言区加载与提交 ==========
+    async function loadAnonMessages(itemId, itemTable) {
+      const box = document.getElementById('anon-message-box');
+      if (!box) return;
+      box.style.display = 'block';
+      box.innerHTML = '<div class="anon-message-area"><div class="anon-message-title">💬 匿名留言（感兴趣的人可在这里留言）</div><div id="anon-msg-list" style="font-size:13px; color:#94a3b8;">加载中...</div><div class="anon-msg-input"><input type="text" id="anon-msg-input-field" placeholder="匿名留言..."><button onclick="submitAnonMessage(\'' + itemId + '\', \'' + itemTable + '\')">留言</button></div></div>';
+
+      const { data: msgs } = await supabaseClient.from('anonymous_messages').select('*').eq('item_id', itemId).eq('item_table', itemTable).order('created_at', { ascending: true });
+      const listEl = document.getElementById('anon-msg-list');
+      if (listEl) {
+        if (!msgs || msgs.length === 0) listEl.innerHTML = '暂无留言，快来抢沙发吧～';
+        else listEl.innerHTML = msgs.map(m => `<div class="anon-msg-item">匿名用户：${m.content}</div>`).join('');
+      }
+    }
+
+    window.submitAnonMessage = async function(itemId, itemTable) {
+      if (!currentUser) return alert('请先登录后留言');
+      const input = document.getElementById('anon-msg-input-field');
+      if (!input || !input.value.trim()) return;
+      const content = input.value.trim();
+      input.value = '';
+      const { error } = await supabaseClient.from('anonymous_messages').insert([{
+        item_id: itemId, item_table: itemTable, content
+      }]);
+      if (error) alert(translateError(error.message));
+      else loadAnonMessages(itemId, itemTable);
+    };
+
+    // ========== 详情弹窗 ==========
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
       const isAnon = item.is_anonymous;
@@ -1332,6 +1370,14 @@
           ${isAnon ? '' : `<button onclick="viewUserProfile('${item.user_id}')" style="padding:8px 16px; border-radius:20px; border:1px solid #8b5cf6; background:white; color:#8b5cf6; cursor:pointer;">查看发布者主页</button>`}
         </div>`;
       document.getElementById('detailModalOverlay').style.display = 'flex';
+
+      // 匿名发布时展示匿名留言区
+      if (isAnon) {
+        await loadAnonMessages(item.id, table);
+      } else {
+        const box = document.getElementById('anon-message-box');
+        if (box) box.style.display = 'none';
+      }
 
       if (currentUser && currentUser.id !== item.user_id) {
         const isFriend = await checkIsFriend(item.user_id);
@@ -1359,7 +1405,6 @@
     }
     safeBind('closeDetailModal', 'onclick', () => document.getElementById('detailModalOverlay').style.display = 'none');
 
-    // 自动回填上次记住的邮箱
     const savedEmail = localStorage.getItem('campus_remember_email');
     if (savedEmail) {
       const emailInput = document.getElementById('authEmail');
