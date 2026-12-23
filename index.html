@@ -82,6 +82,25 @@
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
+    /* 批量操作栏 */
+    .batch-bar {
+      display: none; align-items: center; gap: 12px; margin-bottom: 16px;
+      background: white; padding: 10px 16px; border-radius: 12px;
+      box-shadow: var(--card-shadow); width: fit-content;
+    }
+    .batch-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .batch-bar input[type="checkbox"] { width: 18px; height: 18px; accent-color: #8b5cf6; cursor: pointer; }
+    .batch-del-btn {
+      padding: 6px 16px; background: #fee2e2; color: #ef4444; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    .batch-del-btn:hover { background: #fecaca; }
+    .card-select-checkbox {
+      position: absolute; top: 10px; left: 10px; width: 20px; height: 20px;
+      accent-color: #8b5cf6; cursor: pointer; z-index: 10;
+      background: white; border-radius: 4px;
+    }
+
     .bottom-publish-bar {
       position: fixed; bottom: 24px; left: calc(260px + (100% - 260px) / 2);
       transform: translateX(-50%); z-index: 90;
@@ -192,7 +211,7 @@
     .anon-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; cursor: pointer; user-select: none; }
     .anon-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: #8b5cf6; cursor: pointer; }
 
-    /* 表情包面板：取消左右移动，改为固定列数向下自动换行 + 上下滚动 + 关闭叉 */
+    /* 表情包面板 */
     .emoji-picker {
       display: none; position: fixed;
       background: white; border: 1px solid #e2e8f0; border-radius: 12px;
@@ -412,7 +431,7 @@
     </div>
   </div>
 
-  <!-- 表情包面板（带关闭叉，内部向下自动换行滚动） -->
+  <!-- 表情包面板 -->
   <div class="emoji-picker" id="emojiPicker">
     <div class="emoji-picker-header">
       <span>选择表情</span>
@@ -455,7 +474,6 @@
     function safeBind(id, event, func) { const el = document.getElementById(id); if (el) el[event] = func; }
     function safeSetHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
 
-    // ========== 灯箱放大 ==========
     window.openLightbox = function(url) {
       if (!url) return;
       const overlay = document.getElementById('lightboxOverlay');
@@ -468,7 +486,6 @@
       if (overlay) overlay.style.display = 'none';
     };
 
-    // ========== 表情面板（向下换行 + 关闭叉） ==========
     window.closeEmojiPicker = function() {
       const picker = document.getElementById('emojiPicker');
       if (picker) picker.style.display = 'none';
@@ -510,7 +527,6 @@
       picker.style.display = 'block';
     };
 
-    // ========== 图片压缩与视频封面 ==========
     function compressImage(file, maxWidth = 1200, quality = 0.75) {
       return new Promise((resolve) => {
         if (!file.type.startsWith('image/')) return resolve(file);
@@ -590,7 +606,6 @@
       return !!data;
     }
 
-    // ========== 查看主页（非好友显示加好友，好友显示发消息） ==========
     window.viewUserProfile = async function(userId) {
       if (!userId) return alert('无法获取该用户信息');
       if (userId === currentUser?.id) { document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
@@ -645,7 +660,6 @@
     };
     safeBind('closeUserProfile', 'onclick', () => document.getElementById('userProfileOverlay').style.display = 'none');
 
-    // ========== 认证与持久化 ==========
     supabaseClient.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') document.getElementById('resetPwdModalOverlay').style.display = 'flex';
     });
@@ -820,7 +834,6 @@
       location.reload();
     });
 
-    // ========== 页面切换 ==========
     function switchTab(tab) {
       currentTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -837,7 +850,6 @@
     }
     ['lost', 'trade', 'gossip', 'friend', 'chat', 'mine'].forEach(tab => safeBind(`nav-${tab}`, 'onclick', () => switchTab(tab)));
 
-    // ========== 数据加载 ==========
     async function fetchData() {
       if (!currentUser && ['mine', 'chat', 'friend'].includes(currentTab)) {
         safeSetHTML('data-container', '');
@@ -880,6 +892,7 @@
       items.forEach(item => { item._profile = map.get(item.user_id) || null; });
     }
 
+    // ========== 我的发布：全选 + 批量删除 ==========
     function renderCards() {
       if (!allItems || allItems.length === 0) {
         safeSetHTML('data-container', '');
@@ -888,6 +901,47 @@
       }
       if (emptyState) emptyState.style.display = 'none';
       safeSetHTML('data-container', '');
+
+      const container = document.getElementById('data-container');
+      if (currentTab === 'mine') {
+        const batchBar = document.createElement('div');
+        batchBar.className = 'batch-bar';
+        batchBar.style.display = 'flex';
+        batchBar.innerHTML = `
+          <label><input type="checkbox" id="selectAllMine"> 全选</label>
+          <button type="button" class="batch-del-btn" id="batchDeleteMineBtn">删除选中</button>`;
+        container.appendChild(batchBar);
+
+        safeBind('selectAllMine', 'onchange', (e) => {
+          const checked = e.target.checked;
+          document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = checked; });
+        });
+
+        safeBind('batchDeleteMineBtn', 'onclick', async () => {
+          const checkedBoxes = Array.from(document.querySelectorAll('.card-select-checkbox:checked'));
+          if (checkedBoxes.length === 0) return alert('请先勾选要删除的信息');
+          if (!confirm(`确定删除选中的 ${checkedBoxes.length} 条信息吗？`)) return;
+          try {
+            const lostIds = [], tradeIds = [];
+            checkedBoxes.forEach(cb => {
+              const [table, id] = cb.dataset.key.split(':');
+              if (table === 'lost_found') lostIds.push(id);
+              else if (table === 'second_hand') tradeIds.push(id);
+            });
+            if (lostIds.length > 0) {
+              const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
+              if (error) throw error;
+            }
+            if (tradeIds.length > 0) {
+              const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+              if (error) throw error;
+            }
+            alert('删除成功');
+            fetchData();
+          } catch (err) { alert(translateError(err.message)); }
+        });
+      }
+
       const grid = document.createElement('div');
       grid.className = 'cards-grid';
 
@@ -902,7 +956,16 @@
           ? item.image_url
           : (item.video_cover_url || 'https://via.placeholder.com/300x160?text=暂无封面');
 
-        card.innerHTML = `
+        if (currentTab === 'mine') {
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'card-select-checkbox';
+          cb.dataset.key = `${item._table}:${item.id}`;
+          cb.onclick = (e) => e.stopPropagation();
+          card.appendChild(cb);
+        }
+
+        card.innerHTML += `
           <img class="card-img" src="${coverUrl}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x160?text=封面加载失败'">
           <div class="card-body">
             <div class="card-title">${item.item_name || '未命名'}</div>
@@ -912,26 +975,14 @@
               <span>${displayName}</span>
             </div>
           </div>`;
-        if (currentTab === 'mine') {
-          const delBtn = document.createElement('button');
-          delBtn.innerText = '删除';
-          delBtn.style.cssText = 'margin: 0 16px 16px; padding: 8px; background: #fee2e2; color: #ef4444; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;';
-          delBtn.onclick = async (e) => {
-            e.stopPropagation();
-            if (!confirm('确定删除？')) return;
-            try {
-              const { error } = await supabaseClient.from(item._table).delete().eq('id', item.id);
-              if (error) throw error;
-              fetchData();
-            } catch (err) { alert(translateError(err.message)); }
-          };
-          card.appendChild(delBtn);
-        }
-        card.onclick = () => openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
+
+        card.onclick = (e) => {
+          if (e.target && e.target.classList && e.target.classList.contains('card-select-checkbox')) return;
+          openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
+        };
         grid.appendChild(card);
       });
-      const container = document.getElementById('data-container');
-      if (container) container.appendChild(grid);
+      container.appendChild(grid);
     }
 
     // ========== 八卦区 ==========
@@ -1404,7 +1455,7 @@
       else loadAnonMessages(itemId, itemTable);
     };
 
-    // ========== 详情弹窗 ==========
+    // ========== 详情弹窗（已删除“查看发布者主页”按钮） ==========
     async function openDetailModal(item, table) {
       document.getElementById('detailTitle').innerText = item.item_name;
       const isAnon = item.is_anonymous;
@@ -1422,9 +1473,7 @@
         <p style="margin-bottom:10px;"><strong>描述：</strong>${item.description || '无'}</p>
         ${showImg ? `<img src="${showImg}" style="width:100%; border-radius:12px; margin-top:10px; cursor:zoom-in;" onclick="openLightbox('${showImg}')">` : ''}
         ${item.video_url ? `<video src="${item.video_url}" controls ${showCover ? `poster="${showCover}"` : ''} style="width:100%; border-radius:12px; margin-top:10px;"></video>` : ''}
-        <div style="margin-top:15px; text-align:center;">
-          ${isAnon ? '' : `<button onclick="viewUserProfile('${item.user_id}')" style="padding:8px 16px; border-radius:20px; border:1px solid #8b5cf6; background:white; color:#8b5cf6; cursor:pointer;">查看发布者主页</button>`}
-        </div>`;
+      `;
       document.getElementById('detailModalOverlay').style.display = 'flex';
 
       if (isAnon) {
@@ -1436,7 +1485,7 @@
 
       if (currentUser && currentUser.id !== item.user_id) {
         const isFriend = await checkIsFriend(item.user_id);
-        if (!isFriend) { document.getElementById('chat-area').style.display = 'none'; alert('尚未成为好友，请先到“好友”页面申请添加！'); }
+        if (!isFriend) { document.getElementById('chat-area').style.display = 'none'; }
         else {
           document.getElementById('chat-area').style.display = 'block';
           currentChatItemId = item.id; currentReceiverId = item.user_id;
