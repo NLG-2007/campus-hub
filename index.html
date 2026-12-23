@@ -112,7 +112,7 @@
     }
     .publish-btn:hover { background: #f5f3ff; transform: translateY(-2px); }
 
-    /* 八卦区 */
+    /* 闲聊区 */
     .gossip-container { width: 100%; display: flex; flex-direction: column; gap: 20px; flex-grow: 1; }
     .gossip-list { display: flex; flex-direction: column; gap: 16px; width: 100%; }
     .gossip-item { background: white; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: var(--card-shadow); width: 100%; }
@@ -292,7 +292,7 @@
       <nav class="nav-menu">
         <button class="nav-btn active" id="nav-lost">🔍 失物招领</button>
         <button class="nav-btn" id="nav-trade">💸 二手交易</button>
-        <button class="nav-btn" id="nav-gossip">💬 八卦闲聊</button>
+        <button class="nav-btn" id="nav-gossip">💬 闲聊区</button>
         <button class="nav-btn" id="nav-friend">🤝 好友</button>
         <button class="nav-btn" id="nav-chat">✉️ 我的私信</button>
         <button class="nav-btn" id="nav-mine">📂 我的发布</button>
@@ -862,7 +862,7 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       const active = document.getElementById(`nav-${tab}`);
       if (active) active.classList.add('active');
-      const titles = { lost: '🔍 失物招领', trade: '💸 二手交易', gossip: '💬 八卦闲聊', friend: '🤝 好友', chat: '✉️ 我的私信', mine: '📂 我的发布' };
+      const titles = { lost: '🔍 失物招领', trade: '💸 二手交易', gossip: '💬 闲聊区', friend: '🤝 好友', chat: '✉️ 我的私信', mine: '📂 我的发布' };
       if (pageTitle) pageTitle.innerText = titles[tab] || '';
       if (bottomPublishBar) bottomPublishBar.style.display = (tab === 'lost' || tab === 'trade') ? 'block' : 'none';
       if (gossipFixedArea) {
@@ -1020,7 +1020,7 @@
       container.appendChild(grid);
     }
 
-    // ========== 八卦区（支持多图/多视频） ==========
+    // ========== 闲聊区（支持多图/多视频） ==========
     function renderGossipMediaPreviews() {
       const grid = document.getElementById('gossipPreviewGrid');
       if (!grid) return;
@@ -1065,7 +1065,7 @@
       if (gossipFixedArea) {
         gossipFixedArea.innerHTML = `
           <div class="gossip-bottom-input">
-            <textarea id="gossipInput" rows="2" placeholder="今天有什么八卦？或者想吐槽点什么..."></textarea>
+            <textarea id="gossipInput" rows="2" placeholder="今天有什么想说的？来这里闲聊一下吧..."></textarea>
             <div class="multi-preview-grid" id="gossipPreviewGrid" style="margin-top:0;"></div>
             <div class="gossip-toolbar">
               <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -1076,7 +1076,7 @@
                 <button type="button" class="emoji-btn" onclick="toggleEmoji('gossipInput')">😀</button>
                 <label class="anon-label"><input type="checkbox" id="gossipAnonymous"> 匿名发布</label>
               </div>
-              <button id="sendGossipBtn" type="button" class="send-gossip-btn">发布八卦</button>
+              <button id="sendGossipBtn" type="button" class="send-gossip-btn">发布</button>
             </div>
           </div>`;
         gossipFixedArea.style.display = 'block';
@@ -1111,7 +1111,7 @@
 
       const list = document.getElementById('gossipList');
       if (!gossips || gossips.length === 0) {
-        list.innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8;">这里静悄悄的，发条八卦吧～</div>';
+        list.innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8;">这里静悄悄的，发条闲聊吧～</div>';
       } else {
         const gossipIds = gossips.map(g => g.id);
         const { data: allComments } = await supabaseClient.from('gossip_comments').select('*').in('gossip_id', gossipIds).order('created_at', { ascending: true });
@@ -1205,12 +1205,20 @@
           if (error) throw error;
           gossipMediaFiles = [];
           fetchData();
-        } catch (err) { alert(translateError(err.message)); btn.innerText = '发布八卦'; btn.disabled = false; }
+        } catch (err) { alert(translateError(err.message)); btn.innerText = '发布'; btn.disabled = false; }
       });
     }
 
-    window.deleteGossip = async (id) => { if (!confirm('删除这条八卦？')) return; await supabaseClient.from('gossip').delete().eq('id', id); fetchData(); };
-    window.deleteComment = async (id) => { if (!confirm('删除评论？')) return; await supabaseClient.from('gossip_comments').delete().eq('id', id); fetchData(); };
+    window.deleteGossip = async (id) => {
+      if (!confirm('确定删除这条发言吗？')) return;
+      await supabaseClient.from('gossip').delete().eq('id', id);
+      fetchData();
+    };
+    window.deleteComment = async (id) => {
+      if (!confirm('确定删除这条评论吗？')) return;
+      await supabaseClient.from('gossip_comments').delete().eq('id', id);
+      fetchData();
+    };
     window.submitComment = async (gossipId) => {
       if (!currentUser || !userProfile) return alert('请先登录并设置昵称');
       const input = document.getElementById(`comment-input-${gossipId}`);
@@ -1596,7 +1604,6 @@
       detailImageUrls = imgs;
       detailImageIndex = 0;
 
-      // 预加载全部图片，切换秒开
       preloadedImages = imgs.map(url => { const im = new Image(); im.src = url; return im; });
 
       let imagesHtml = '';
