@@ -1,75 +1,1942 @@
-name: AI Student Verification
-on:
-  schedule:
-    - cron: '*/5 * * * *' # 每5分钟检查一次待审核
-  workflow_dispatch:
-
-jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check pending verifications and call AI
-        env:
-          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          python3 - <<'EOF'
-import os, json, urllib.request, base64
-
-SUPABASE_URL = os.environ['SUPABASE_URL']
-SERVICE_KEY = os.environ['SUPABASE_SERVICE_ROLE_KEY']
-ZHIPU_KEY = os.environ['ZHIPU_API_KEY']
-
-def req(url, method='GET', data=None, headers=None):
-    h = {'apikey': SERVICE_KEY, 'Authorization': f'Bearer {SERVICE_KEY}', 'Content-Type': 'application/json'}
-    if headers: h.update(headers)
-    r = urllib.request.Request(url, data=json.dumps(data).encode() if data else None, headers=h, method=method)
-    with urllib.request.urlopen(r) as resp:
-        return json.loads(resp.read().decode())
-
-# 取 pending
-pending = req(f'{SUPABASE_URL}/rest/v1/student_verifications?status=eq.pending&limit=5')
-for rec in pending:
-    # 下载图片转 base64
-    img_bytes = urllib.request.urlopen(rec['image_url']).read()
-    b64 = base64.b64encode(img_bytes).decode()
-
-    payload = {
-      "model": "glm-4v-flash",
-      "messages": [{
-        "role": "user",
-        "content": [
-          {"type": "text", "text": "请识别这张学生证/校园卡上的姓名和学号，只返回JSON：{\"name\":\"...\",\"student_id\":\"...\"}，看不清字段用空字符串。"},
-          {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
-        ]
-      }]
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校园云平台 - 安全交易与失物招领</title>
+  <link rel="icon" href="data:,">
+  <script src="supabase.js"></script>
+  
+  <style>
+    :root {
+      --primary-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
+      --lost-gradient: linear-gradient(135deg, #f59e0b, #ef4444);
+      --trade-gradient: linear-gradient(135deg, #10b981, #3b82f6);
+      --gossip-gradient: linear-gradient(135deg, #ec4899, #f43f5e);
+      --friend-gradient: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      --bg-color: #f8fafc;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+      --card-hover-shadow: 0 12px 32px rgba(99, 102, 241, 0.15);
+      --radius-lg: 20px;
+      --radius-md: 12px;
     }
-    req_ai = urllib.request.Request(
-      "https://open.bigmodel.cn/api/paas/v4/chat/completions",
-      data=json.dumps(payload).encode(),
-      headers={'Authorization': f'Bearer {ZHIPU_KEY}', 'Content-Type': 'application/json'},
-      method='POST'
-    )
-    try:
-        ai_resp = json.loads(urllib.request.urlopen(req_ai).read().decode())
-        content = ai_resp['choices'][0]['message']['content']
-        # 简单提取
-        start = content.find('{'); end = content.rfind('}')
-        parsed = json.loads(content[start:end+1]) if start != -1 else {}
-        ai_name = (parsed.get('name') or '').strip()
-        ai_sid = (parsed.get('student_id') or '').strip()
-    except Exception as e:
-        ai_name = ''; ai_sid = ''; content = str(e)
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 
-    matched = (ai_sid == rec['student_id'] and ai_name and (ai_name in rec['real_name'] or rec['real_name'] in ai_name))
-    status = 'approved' if matched else 'rejected'
-    reason = '' if matched else f'AI识别结果：姓名={ai_name}, 学号={ai_sid}，与提交不一致'
+    .app-layout { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 260px; background: white; border-right: 1px solid #e2e8f0;
+      display: flex; flex-direction: column; padding: 20px 16px;
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 100; overflow-y: auto;
+    }
+    .sidebar-user {
+      display: flex; align-items: center; gap: 12px; padding: 12px;
+      background: #f8fafc; border-radius: 16px; margin-bottom: 24px;
+      cursor: pointer; border: 1px solid #f1f5f9;
+    }
+    .sidebar-user:hover { background: #f1f5f9; }
+    .sidebar-user .name-box { display: flex; flex-direction: column; overflow: hidden; }
+    .sidebar-user .nickname { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-user .bio-sub { font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar .auth-btn {
+      width: 100%; padding: 12px; border-radius: 12px; border: none;
+      background: var(--primary-gradient); color: white; font-weight: 600;
+      cursor: pointer; margin-bottom: 24px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    .nav-menu { display: flex; flex-direction: column; gap: 8px; }
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+      border: none; background: transparent; border-radius: 12px;
+      font-size: 15px; font-weight: 600; cursor: pointer; color: var(--text-muted);
+      transition: 0.2s; text-align: left; position: relative;
+    }
+    .nav-btn:hover { background: #f8fafc; color: var(--text-main); }
+    .nav-btn.active { color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .nav-btn.active#nav-lost { background: var(--lost-gradient); }
+    .nav-btn.active#nav-trade { background: var(--trade-gradient); }
+    .nav-btn.active#nav-gossip { background: var(--gossip-gradient); }
+    .nav-btn.active#nav-friend { background: var(--friend-gradient); }
+    .nav-btn.active#nav-chat { background: #0ea5e9; }
+    .nav-btn.active#nav-mine { background: var(--primary-gradient); }
+    .nav-btn.active#nav-favorite { background: #f59e0b; }
 
-    # 更新认证记录
-    req(f"{SUPABASE_URL}/rest/v1/student_verifications?id=eq.{rec['id']}", 'PATCH', {'status': status, 'reason': reason})
-    # 更新用户资料
-    req(f"{SUPABASE_URL}/rest/v1/user_profiles?id=eq.{rec['user_id']}", 'PATCH', {
-      'verified': matched, 'verify_status': status, 'verify_reason': reason
-    })
-EOF
+    .unread-dot {
+      background: #ef4444; color: white; font-size: 11px; font-weight: 700;
+      border-radius: 10px; padding: 1px 6px; margin-left: auto; min-width: 18px; text-align: center;
+    }
+
+    .main-content {
+      flex-grow: 1; margin-left: 260px; padding: 24px 32px 120px;
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    .page-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
+
+    .avatar { border-radius: 50%; object-fit: cover; background: #e2e8f0; border: 1px solid #cbd5e1; cursor: pointer; transition: 0.2s; flex-shrink: 0; }
+    .avatar:hover { transform: scale(1.05); }
+    .avatar-sm { width: 32px; height: 32px; }
+    .avatar-md { width: 40px; height: 40px; }
+    .avatar-lg { width: 80px; height: 80px; border-width: 3px; }
+
+    .top-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; align-items: center; }
+    .search-input-wrap { display: flex; background: white; border-radius: 30px; padding: 6px 16px; box-shadow: var(--card-shadow); flex-grow: 1; max-width: 420px; border: 1px solid #e2e8f0; }
+    .search-input-wrap input { border: none; outline: none; flex-grow: 1; font-size: 14px; background: transparent; padding: 6px 0; }
+    .search-input-wrap button { background: none; border: none; cursor: pointer; font-size: 18px; color: #8b5cf6; }
+    .filter-btn {
+      padding: 8px 16px; border-radius: 20px; border: 1px solid #e2e8f0;
+      background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #64748b;
+      transition: 0.2s;
+    }
+    .filter-btn:hover { border-color: #8b5cf6; color: #8b5cf6; }
+    .filter-btn.active {
+      background: #8b5cf6 !important; color: white !important; border-color: #8b5cf6 !important;
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }
+    .price-filter { display: flex; gap: 8px; align-items: center; }
+    .price-filter input { width: 80px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; outline: none; }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; width: 100%; }
+    .card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); transition: 0.3s; cursor: pointer; border: 1px solid rgba(0,0,0,0.02); display: flex; flex-direction: column; position: relative; }
+    .card:hover { transform: translateY(-6px); box-shadow: var(--card-hover-shadow); }
+    .card-img { width: 100%; height: 180px; object-fit: cover; background: #f1f5f9; }
+    .card-body { padding: 16px; flex-grow: 1; display: flex; flex-direction: column; }
+    .card-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
+    .card-category { font-size: 12px; color: #8b5cf6; background: #f5f3ff; padding: 2px 8px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; }
+    .card-status { font-size: 12px; padding: 2px 8px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; margin-left: 4px; }
+    .status-active { background: #dcfce7; color: #16a34a; }
+    .status-done { background: #e2e8f0; color: #64748b; }
+    .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
+
+    .batch-bar {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+      background: white; padding: 10px 16px; border-radius: 12px;
+      box-shadow: var(--card-shadow); width: fit-content;
+    }
+    .select-toggle-btn {
+      padding: 8px 18px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .select-toggle-btn.active { background: #8b5cf6; color: white; border-color: #8b5cf6; }
+    .batch-del-btn {
+      padding: 8px 18px; background: #fee2e2; color: #ef4444; border: none;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .select-all-label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .select-all-label input[type="checkbox"] { width: 18px; height: 18px; accent-color: #8b5cf6; cursor: pointer; }
+    .card-select-checkbox { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; accent-color: #8b5cf6; cursor: pointer; z-index: 10; }
+
+    .bottom-publish-bar {
+      position: fixed; bottom: 24px; left: calc(260px + (100% - 260px) / 2);
+      transform: translateX(-50%); z-index: 90;
+    }
+    .publish-btn {
+      padding: 14px 44px; background: white; border: 2px dashed #a78bfa;
+      border-radius: 30px; font-size: 16px; color: #8b5cf6; font-weight: 700;
+      cursor: pointer; box-shadow: 0 8px 24px rgba(139, 92, 246, 0.2);
+      transition: 0.3s;
+    }
+    .publish-btn:hover { background: #f5f3ff; transform: translateY(-2px); }
+
+    .gossip-container { width: 100%; display: flex; flex-direction: column; gap: 20px; flex-grow: 1; }
+    .gossip-list { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+    .gossip-item { background: white; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: var(--card-shadow); width: 100%; }
+    .gossip-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .gossip-user { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .gossip-user-name { font-size: 15px; font-weight: 700; }
+    .gossip-content { font-size: 15px; color: #1e293b; white-space: pre-wrap; margin-bottom: 12px; margin-left: 42px; }
+    .gossip-media-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-left: 42px; margin-bottom: 12px; }
+    .gossip-media-item { max-width: 240px; max-height: 240px; border-radius: 10px; cursor: zoom-in; object-fit: cover; border: 1px solid #e2e8f0; }
+    .gossip-media-video { max-width: 320px; max-height: 240px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .comment-area { border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 12px; margin-left: 42px; width: calc(100% - 42px); }
+    .comment-item { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 10px 12px; background: #f8fafc; border-radius: 8px; margin-bottom: 8px; position: relative; width: 100%; }
+    .comment-content-box { flex-grow: 1; width: 100%; }
+    .comment-item strong { color: #8b5cf6; display: block; margin-bottom: 2px; font-size: 12px; cursor: pointer; }
+    .comment-input-box { display: flex; gap: 8px; margin-top: 10px; width: 100%; align-items: center; flex-wrap: wrap; }
+    .comment-input-box input[type="text"] { flex-grow: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; outline: none; }
+    .comment-input-box button { padding: 8px 18px; background: #f43f5e; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+
+    .gossip-bottom-input {
+      position: fixed; bottom: 20px; left: calc(260px + (100% - 260px) / 2);
+      transform: translateX(-50%); width: 90%; max-width: 900px;
+      background: white; padding: 16px; border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.12); border: 1px solid #e2e8f0;
+      display: flex; flex-direction: column; gap: 10px; z-index: 90;
+    }
+    .gossip-bottom-input textarea { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; resize: none; font-family: inherit; font-size: 14px; outline: none; background: #f8fafc; }
+    .gossip-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .gossip-toolbar .send-gossip-btn { padding: 8px 20px; background: var(--gossip-gradient); color: white; border: none; border-radius: 16px; font-weight: 600; cursor: pointer; }
+
+    .del-btn { background: none; border: none; color: #ef4444; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+    .report-btn { background: none; border: none; color: #f59e0b; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+    .preview-container { position: relative; display: inline-block; margin-top: 10px; max-width: 100%; }
+    .preview-remove-btn { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: 2px solid white; border-radius: 50%; width: 26px; height: 26px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; }
+
+    .multi-preview-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .multi-preview-item { position: relative; width: 90px; height: 90px; border-radius: 8px; overflow: visible; border: 1px solid #e2e8f0; }
+    .multi-preview-item img, .multi-preview-item video { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+
+    .friend-container { width: 100%; }
+    .search-friend-box { display: flex; gap: 12px; margin-bottom: 24px; background: white; padding: 16px; border-radius: 16px; box-shadow: var(--card-shadow); width: 100%; }
+    .search-friend-box input { flex-grow: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 8px; outline: none; }
+    .search-friend-box button { padding: 0 24px; background: var(--friend-gradient); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .friend-card { display: flex; align-items: center; justify-content: space-between; background: white; padding: 16px; border-radius: 16px; box-shadow: var(--card-shadow); margin-bottom: 12px; width: 100%; }
+    .friend-info { display: flex; align-items: center; gap: 12px; }
+    .friend-details { display: flex; flex-direction: column; }
+    .friend-name { font-weight: 700; font-size: 16px; cursor: pointer; }
+    .friend-id { font-size: 12px; color: #94a3b8; }
+    .add-friend-btn { padding: 8px 16px; background: #e0f2fe; color: #0ea5e9; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .add-friend-btn.danger { background: #fee2e2; color: #ef4444; }
+    .remark-btn { background: #f1f5f9; color: #64748b; }
+
+    .chat-layout { display: flex; height: calc(100vh - 150px); min-height: 500px; background: white; border-radius: 20px; box-shadow: var(--card-shadow); overflow: hidden; width: 100%; }
+    .chat-sidebar { width: 300px; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; background: #f8fafc; }
+    .chat-sidebar-header { padding: 20px; font-weight: 700; border-bottom: 1px solid #e2e8f0; background: white; }
+    .contact-list { flex-grow: 1; overflow-y: auto; }
+    .contact-item { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+    .contact-item:hover, .contact-item.active { background: white; border-left: 4px solid #0ea5e9; }
+    .contact-name { font-weight: 600; font-size: 15px; }
+    .chat-main { flex-grow: 1; display: flex; flex-direction: column; background: white; }
+    .chat-main-empty { flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #94a3b8; flex-direction: column; gap: 12px; }
+    .chat-main-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; font-weight: 700; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .chat-main-messages { flex-grow: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; background: #f8fafc; }
+    .chat-main-input { padding: 16px 20px; border-top: 1px solid #e2e8f0; display: flex; gap: 12px; align-items: center; }
+    .chat-main-input input { flex-grow: 1; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 24px; outline: none; }
+    .chat-main-input button { padding: 10px 20px; background: #0ea5e9; color: white; border: none; border-radius: 24px; font-weight: 600; cursor: pointer; }
+    .media-upload-btn { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; flex-shrink: 0; }
+
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 1000; padding: 20px; }
+    .modal { background: white; border-radius: 24px; padding: 32px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; position: relative; }
+    .close-btn { position: absolute; top: 16px; right: 20px; background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 20px; cursor: pointer; z-index: 20; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: var(--radius-md); font-size: 15px; }
+    .submit-btn { width: 100%; padding: 14px; background: var(--primary-gradient); border: none; border-radius: var(--radius-md); color: white; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .img-preview { width: 100%; max-height: 150px; object-fit: contain; border-radius: 8px; background: #f1f5f9; display: block; }
+    .chat-box { height: 300px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #f8fafc; display: flex; flex-direction: column; gap: 12px; }
+    .chat-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; word-break: break-word; }
+    .chat-msg.me { align-self: flex-end; background: #8b5cf6; color: white; }
+    .chat-msg.other { align-self: flex-start; background: white; border: 1px solid #e2e8f0; }
+    .chat-media { max-width: 100%; border-radius: 8px; margin-top: 4px; cursor: zoom-in; }
+    .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
+    .safety-banner { background: #ecfdf5; color: #047857; font-size: 13px; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; border: 1px solid #a7f3d0; }
+    .ai-tip { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+    #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
+    #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
+    .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
+
+    .lightbox-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.9); z-index: 9999;
+      justify-content: center; align-items: center; cursor: zoom-out; padding: 24px;
+    }
+    .lightbox-overlay img {
+      max-width: 92%; max-height: 92vh; border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5); object-fit: contain;
+    }
+
+    .detail-image-wrapper { position: relative; display: inline-block; width: 100%; margin-top: 10px; }
+    .detail-image-wrapper img { width: 100%; border-radius: 12px; display: block; cursor: zoom-in; }
+    .detail-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      background: rgba(0,0,0,0.5); color: white; border: none;
+      width: 36px; height: 36px; border-radius: 50%; font-size: 18px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      z-index: 10;
+    }
+    .detail-arrow.left { left: 10px; }
+    .detail-arrow.right { right: 10px; }
+    .detail-img-counter {
+      position: absolute; bottom: 10px; right: 10px;
+      background: rgba(0,0,0,0.6); color: white; font-size: 12px;
+      padding: 2px 8px; border-radius: 10px;
+    }
+
+    .anon-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; cursor: pointer; user-select: none; }
+    .anon-label input[type="checkbox"] { width: 16px; height: 16px; accent-color: #8b5cf6; cursor: pointer; }
+
+    .detail-fav-btn {
+      position: absolute; top: 16px; right: 58px;
+      background: #fffbeb; color: #d97706; border: 1px solid #fde68a;
+      padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 700;
+      cursor: pointer; z-index: 20;
+    }
+    .detail-fav-btn.active { background: #f59e0b; color: white; border-color: #f59e0b; }
+
+    .emoji-picker {
+      display: none; position: fixed;
+      background: white; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      width: 240px; max-height: 220px; overflow-y: auto; overflow-x: hidden; z-index: 3000;
+    }
+    .emoji-picker-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9;
+      font-size: 12px; color: #64748b; font-weight: 600;
+    }
+    .emoji-close-btn {
+      background: #f1f5f9; border: none; width: 22px; height: 22px; border-radius: 50%;
+      cursor: pointer; font-size: 14px; line-height: 1; color: #64748b;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+    .emoji-grid span {
+      font-size: 20px; cursor: pointer; text-align: center;
+      padding: 4px; border-radius: 6px; line-height: 1;
+      width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .emoji-grid span:hover { background: #f1f5f9; }
+    .emoji-btn { background: none; border: none; font-size: 20px; cursor: pointer; padding: 4px 6px; border-radius: 8px; flex-shrink: 0; }
+
+    .anon-message-area {
+      margin-top: 14px; padding: 12px 16px; background: #f8fafc;
+      border-radius: 12px; border: 1px solid #e2e8f0;
+    }
+    .anon-message-title { font-size: 13px; font-weight: 700; color: #64748b; margin-bottom: 8px; }
+    .anon-msg-item { font-size: 13px; padding: 6px 10px; background: white; border-radius: 8px; margin-bottom: 6px; border: 1px solid #f1f5f9; }
+    .anon-msg-input { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+    .anon-msg-input input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; outline: none; }
+    .anon-msg-input button { padding: 8px 16px; background: #6366f1; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+    .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; width: 100%; }
+    .skeleton-card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); }
+    .skeleton-img { width: 100%; height: 180px; background: #e2e8f0; animation: pulse 1.5s infinite; }
+    .skeleton-line { height: 16px; background: #e2e8f0; margin: 12px 16px; border-radius: 4px; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+    @media (max-width: 768px) {
+      .app-layout { flex-direction: column; }
+      .sidebar { position: static; width: 100%; border-right: none; border-bottom: 1px solid #e2e8f0; padding: 12px; }
+      .nav-menu { flex-direction: row; overflow-x: auto; }
+      .main-content { margin-left: 0; padding: 16px 16px 120px; }
+      .bottom-publish-bar { left: 50%; }
+      .gossip-bottom-input { left: 50%; width: 94%; bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div id="sidebar-user-area"></div>
+      <nav class="nav-menu">
+        <button class="nav-btn active" id="nav-lost">🔍 失物招领</button>
+        <button class="nav-btn" id="nav-trade">💸 二手交易</button>
+        <button class="nav-btn" id="nav-gossip">💬 闲聊区</button>
+        <button class="nav-btn" id="nav-favorite">⭐ 我的收藏</button>
+        <button class="nav-btn" id="nav-friend">🤝 好友</button>
+        <button class="nav-btn" id="nav-chat">✉️ 我的私信 <span class="unread-dot" id="unreadDot" style="display:none;">0</span></button>
+        <button class="nav-btn" id="nav-mine">📂 我的发布</button>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <h2 class="page-title" id="page-title">🔍 失物招领</h2>
+      <div id="top-controls" class="top-controls"></div>
+      <div id="data-container"></div>
+      <div id="loading">⏳ 加载中...</div>
+      <div id="empty-state">📭 这里空荡荡的～</div>
+    </main>
+  </div>
+
+  <div class="bottom-publish-bar" id="bottom-publish-bar" style="display:block;">
+    <button class="publish-btn" id="publishBtn">✚ 发布信息</button>
+  </div>
+
+  <div id="gossip-fixed-input-area" style="display:none;"></div>
+
+  <div class="lightbox-overlay" id="lightboxOverlay" onclick="closeLightbox()">
+    <img id="lightboxImage" src="" alt="放大查看">
+  </div>
+
+  <div class="modal-overlay" id="userProfileOverlay">
+    <div class="modal" style="text-align:center;">
+      <button class="close-btn" id="closeUserProfile">&times;</button>
+      <img id="viewUserAvatar" class="avatar avatar-lg" style="margin: 0 auto 16px;">
+      <h2 id="viewUserNickname" style="margin-bottom: 8px;"></h2>
+      <p style="color:#64748b; font-size:14px; margin-bottom:8px; min-height: 20px;" id="viewUserBio"></p>
+      <p style="color:#0ea5e9; font-size:13px; margin-bottom:16px;" id="viewUserVerifyTag"></p>
+      <button class="submit-btn" id="viewUserChatBtn" style="background:#0ea5e9;">发消息</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <button class="close-btn" id="closeModal">&times;</button>
+      <h2 id="modalTitle" style="text-align:center; margin-bottom:24px;">发布信息</h2>
+      <form id="publishForm">
+        <div class="form-group"><label>物品名称</label><input type="text" id="itemName" required placeholder="如：蓝牙耳机"></div>
+        <div class="form-group" id="typeGroup"><label>发布类型</label>
+          <select id="itemType"><option value="lost">失物招领</option><option value="trade">二手交易</option></select>
+        </div>
+        <div class="form-group"><label>分类</label>
+          <select id="itemCategory">
+            <option value="其他">其他</option>
+            <option value="教材">教材/书籍</option>
+            <option value="数码">数码电子</option>
+            <option value="生活用品">生活用品</option>
+            <option value="证件">证件/卡片</option>
+          </select>
+        </div>
+        <div class="form-group" id="priceGroup" style="display:none;"><label>价格 (元)</label><input type="number" id="itemPrice" placeholder="如：50"></div>
+        <div class="form-group"><label>地点/位置</label><input type="text" id="itemLocation" placeholder="如：图书馆三楼、南门"></div>
+        <div class="form-group">
+          <label>详细描述</label>
+          <div style="position:relative;">
+            <textarea id="itemDesc" rows="3" required></textarea>
+            <button type="button" class="emoji-btn" style="position:absolute; right:6px; bottom:6px;" onclick="toggleEmoji('itemDesc')">😀</button>
+          </div>
+          <div class="ai-tip">提示：禁止代写、代考、违禁品、广告等，违规将被 AI/管理员处理。</div>
+        </div>
+        <div class="form-group">
+          <label class="anon-label"><input type="checkbox" id="itemAnonymous"> 匿名发布（图片下方将开启匿名留言）</label>
+        </div>
+        <div class="form-group">
+          <label>上传图片（可多选，最多 9 张，自动压缩）</label>
+          <input type="file" id="itemImageFile" accept="image/*" multiple>
+          <div class="multi-preview-grid" id="multiImagePreviewGrid"></div>
+        </div>
+        <div class="form-group">
+          <label>上传视频（可选，最高 50MB，自动生成封面）</label>
+          <input type="file" id="itemVideoFile" accept="video/*">
+          <div class="preview-container" id="videoPreviewContainer" style="display:none;">
+            <video id="videoPreview" class="img-preview" controls></video>
+            <button type="button" class="preview-remove-btn" id="removeVideoBtn">&times;</button>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn" id="publishSubmitBtn">提交发布</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="detailModalOverlay">
+    <div class="modal" style="max-width: 600px;">
+      <button class="close-btn" id="closeDetailModal">&times;</button>
+      <button type="button" class="detail-fav-btn" id="detailFavBtn">☆ 收藏</button>
+      <h2 id="detailTitle" style="text-align:center; margin-bottom:16px; padding:0 100px;">详情</h2>
+      <div id="detail-content" style="margin-bottom: 20px;"></div>
+      <div id="anon-message-box" style="display:none;"></div>
+      <div id="chat-area" style="display:none;">
+        <div class="warn-banner">⚠️ 请当面验货，切勿提前转账！</div>
+        <div class="chat-box" id="chatMessages"></div>
+        <div class="chat-input-area" style="display:flex; gap:8px; align-items:center;">
+          <label class="media-upload-btn">📎<input type="file" id="detailChatMediaInput" accept="image/*,video/*" style="display:none;"></label>
+          <button type="button" class="emoji-btn" onclick="toggleEmoji('chatInput')">😀</button>
+          <input type="text" id="chatInput" placeholder="发送私信..." style="flex-grow:1; padding:12px; border:1px solid #cbd5e1; border-radius:8px; outline:none;">
+          <button id="sendChatBtn" style="padding:0 20px; background:var(--primary-gradient); color:white; border:none; border-radius:8px; cursor:pointer;">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="authModalOverlay">
+    <div class="modal">
+      <button class="close-btn" id="closeAuthModal">&times;</button>
+      <h2 id="authModalTitle" style="text-align:center; margin-bottom:24px;">登录</h2>
+      <form id="authForm">
+        <div class="form-group"><label>邮箱</label><input type="email" id="authEmail" required></div>
+        <div class="form-group"><label>密码</label><input type="password" id="authPassword" required minlength="6"></div>
+        <div class="form-group">
+          <label class="anon-label"><input type="checkbox" id="rememberMeCheck" checked> 记住登录（永久免登，直到主动退出）</label>
+        </div>
+        <a href="#" id="forgotPwdLink" class="forgot-pwd">忘记密码？</a>
+        <button type="submit" class="submit-btn" id="authSubmitBtn">登录</button>
+      </form>
+      <p style="text-align:center; margin-top:20px; font-size:14px;">
+        <a href="#" id="toggleAuthMode" style="color: #8b5cf6; font-weight: 600;">还没有账号？去注册</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="resetPwdModalOverlay">
+    <div class="modal">
+      <h2 style="text-align:center; margin-bottom:24px;">重置密码</h2>
+      <form id="resetPwdForm">
+        <div class="form-group"><label>新密码</label><input type="password" id="resetNewPwdInput" required minlength="6"></div>
+        <button type="submit" class="submit-btn" id="resetPwdSubmitBtn" style="background:#ef4444;">确认修改</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="profileModalOverlay">
+    <div class="modal">
+      <button class="close-btn" id="closeProfileModal">&times;</button>
+      <h2 style="text-align:center; margin-bottom:24px;">个人设置</h2>
+      <div style="display:flex; justify-content:center; margin-bottom:20px;">
+        <div style="position:relative;">
+          <img id="profileAvatarPreview" class="avatar" style="width:80px; height:80px;">
+          <label style="position:absolute; bottom:0; right:0; background:white; border-radius:50%; padding:4px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.2);">✏️<input type="file" id="avatarFileInput" accept="image/*" style="display:none;"></label>
+        </div>
+      </div>
+      <form id="profileForm">
+        <div class="form-group"><label>我的昵称</label><input type="text" id="nicknameInput" required maxlength="12"></div>
+        <div class="form-group"><label>个性签名</label><input type="text" id="bioInput" maxlength="40"></div>
+
+        <hr style="border:none; border-top:1px dashed #cbd5e1; margin:16px 0;">
+        <h3 style="font-size:15px; margin-bottom:12px; color:#0ea5e9;">🎓 学生证认证（AI自动审核）</h3>
+        <div class="form-group"><label>学号</label><input type="text" id="studentIdInput" placeholder="如：2023xxxxxx" maxlength="20"></div>
+        <div class="form-group"><label>真实姓名</label><input type="text" id="realNameInput" placeholder="与学生证一致" maxlength="20"></div>
+        <div class="form-group">
+          <label>上传学生证/校园卡照片（请遮挡身份证号、住址，只露姓名、学号、学校）</label>
+          <input type="file" id="studentCardFile" accept="image/*">
+          <img id="studentCardPreview" class="img-preview" style="display:none;">
+          <div class="ai-tip">提交后由 AI 自动识别姓名与学号，匹配即通过认证。</div>
+        </div>
+        <div id="verifyStatusBox" style="font-size:13px; margin-bottom:12px;"></div>
+        <button type="button" class="submit-btn" id="submitVerifyBtn" style="background:#0ea5e9; margin-bottom:16px;">提交学生证认证</button>
+
+        <hr style="border:none; border-top:1px dashed #cbd5e1; margin:16px 0;">
+        <div class="form-group"><label>我的专属 ID（仅自己可见）</label><input type="text" id="myIdInput" readonly style="background:#f1f5f9; color:#64748b;"></div>
+        <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存个人资料</button>
+      </form>
+
+      <hr style="border:none; border-top:1px dashed #cbd5e1; margin:20px 0;">
+      <h3 style="font-size:15px; margin-bottom:16px; color:#ef4444;">修改密码</h3>
+      <form id="passwordForm">
+        <div class="form-group"><label>原密码</label><input type="password" id="oldPasswordInput" required></div>
+        <div class="form-group"><label>新密码</label><input type="password" id="newPasswordInput" required minlength="6"></div>
+        <button type="submit" class="submit-btn" id="pwdSubmitBtn" style="background:#ef4444;">更新密码</button>
+      </form>
+      <p style="text-align:center; margin-top:12px;">
+        <a href="#" id="profileForgotPwdLink" style="font-size:13px; color:#8b5cf6; text-decoration:none;">忘记原密码？发送重置邮件到我的邮箱</a>
+      </p>
+      <button id="logoutBtn" style="width:100%; padding:12px; margin-top:24px; background:#f1f5f9; color:#64748b; border:none; border-radius:12px; cursor:pointer; font-weight:600;">退出登录</button>
+    </div>
+  </div>
+
+  <div class="emoji-picker" id="emojiPicker">
+    <div class="emoji-picker-header">
+      <span>选择表情</span>
+      <button type="button" class="emoji-close-btn" onclick="closeEmojiPicker()">×</button>
+    </div>
+    <div class="emoji-grid" id="emojiGrid"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://dyxwpojykuruehabhanj.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eHdwb2p5a3VydWVoYWJoYW5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzE2OTQsImV4cCI6MjA5ODgwNzY5NH0.FNxPejr--ewQvRDaU5FHIkv8-etpC05gH7Pn9CpP-cc";
+
+    const localAuthClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage }
+    });
+    let supabaseClient = localAuthClient;
+
+    let currentUser = null;
+    let userProfile = null;
+    let currentTab = 'lost';
+    let allItems = [];
+    let isLoginMode = true;
+    let currentChatItemId = null;
+    let currentReceiverId = null;
+    let currentEmojiTargetId = null;
+    let isSelectMode = false;
+    let selectedPublishFiles = [];
+    let gossipMediaFiles = [];
+    let editingItem = null;
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let currentMinPrice = '';
+    let currentMaxPrice = '';
+    let unreadCount = 0;
+    let verifyPollTimer = null;
+
+    const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
+    const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
+    const EMOJIS = ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥳','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕'];
+
+    const dataContainer = document.getElementById('data-container');
+    const loadingEl = document.getElementById('loading');
+    const emptyState = document.getElementById('empty-state');
+    const publishForm = document.getElementById('publishForm');
+    const bottomPublishBar = document.getElementById('bottom-publish-bar');
+    const gossipFixedArea = document.getElementById('gossip-fixed-input-area');
+    const pageTitle = document.getElementById('page-title');
+    const topControls = document.getElementById('top-controls');
+
+    function safeBind(id, event, func) { const el = document.getElementById(id); if (el) el[event] = func; }
+    function safeSetHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    function showSkeleton() {
+      dataContainer.innerHTML = `
+        <div class="skeleton-grid">
+          ${[1,2,3,4,5,6].map(() => `
+            <div class="skeleton-card">
+              <div class="skeleton-img"></div>
+              <div class="skeleton-line" style="width:70%;"></div>
+              <div class="skeleton-line" style="width:40%;"></div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    window.openLightbox = function(url) {
+      if (!url) return;
+      const overlay = document.getElementById('lightboxOverlay');
+      const img = document.getElementById('lightboxImage');
+      if (img) img.src = url;
+      if (overlay) overlay.style.display = 'flex';
+    };
+    window.closeLightbox = function() {
+      const overlay = document.getElementById('lightboxOverlay');
+      if (overlay) overlay.style.display = 'none';
+    };
+
+    window.closeEmojiPicker = function() {
+      const picker = document.getElementById('emojiPicker');
+      if (picker) picker.style.display = 'none';
+      currentEmojiTargetId = null;
+    };
+
+    window.toggleEmoji = function(targetInputId) {
+      const picker = document.getElementById('emojiPicker');
+      const grid = document.getElementById('emojiGrid');
+      const target = document.getElementById(targetInputId);
+      if (!picker || !grid || !target) return;
+      if (picker.style.display === 'block' && currentEmojiTargetId === targetInputId) {
+        window.closeEmojiPicker();
+        return;
+      }
+      currentEmojiTargetId = targetInputId;
+      if (grid.childElementCount === 0) {
+        EMOJIS.forEach(em => {
+          const span = document.createElement('span');
+          span.innerText = em;
+          span.onclick = () => {
+            const t = document.getElementById(currentEmojiTargetId);
+            if (t) t.value = (t.value || '') + em;
+          };
+          grid.appendChild(span);
+        });
+      }
+      const rect = target.getBoundingClientRect();
+      const pickerWidth = 240;
+      const pickerHeight = 230;
+      let left = rect.left;
+      if (left + pickerWidth > window.innerWidth - 10) left = window.innerWidth - pickerWidth - 10;
+      if (left < 10) left = 10;
+      let top = rect.top - pickerHeight - 8;
+      if (top < 10) top = rect.bottom + 8;
+      if (top + pickerHeight > window.innerHeight - 10) top = window.innerHeight - pickerHeight - 10;
+      picker.style.left = left + 'px';
+      picker.style.top = top + 'px';
+      picker.style.display = 'block';
+    };
+
+    function compressImage(file, maxWidth = 1200, quality = 0.75) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith('image/')) return resolve(file);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            canvas.toBlob((blob) => {
+              if (!blob) return resolve(file);
+              resolve(new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: 'image/jpeg' }));
+            }, 'image/jpeg', quality);
+          };
+          img.onerror = () => resolve(file);
+          img.src = e.target.result;
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function captureVideoCover(file) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith('video/')) return resolve(null);
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.muted = true;
+        video.playsInline = true;
+        const url = URL.createObjectURL(file);
+        video.src = url;
+        video.onloadeddata = () => { video.currentTime = Math.min(0.5, video.duration || 0.5); };
+        video.onseeked = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 360;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((blob) => {
+              URL.revokeObjectURL(url);
+              if (!blob) return resolve(null);
+              resolve(new File([blob], `cover-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+            }, 'image/jpeg', 0.75);
+          } catch (err) { URL.revokeObjectURL(url); resolve(null); }
+        };
+        video.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      });
+    }
+
+    function translateError(errorMsg) {
+      const msg = errorMsg.toLowerCase();
+      if (msg.includes('email rate limit exceeded') || msg.includes('rate limit')) return `邮件发送太频繁！请等几分钟后再试。`;
+      if (msg.includes('new password should be different')) return `新密码不能与原密码相同，请换一个。`;
+      if (msg.includes('null value') || msg.includes('not-null constraint')) {
+        const colMatch = errorMsg.match(/column "(.*?)"/);
+        return `操作失败：数据库提示 [${colMatch ? colMatch[1] : '未知'}] 字段不能为空。`;
+      }
+      if (msg.includes('jwt expired')) return `登录已过期，请重新登录。`;
+      if (msg.includes('failed to fetch') || msg.includes('network')) return `网络连接失败。`;
+      if (msg.includes('duplicate key value')) return `该记录已存在或昵称重复。`;
+      if (msg.includes('invalid login credentials')) return `原密码错误，请重试。`;
+      if (msg.includes('invalid input syntax for type uuid')) return `数据库字段类型错误，请检查收藏表或物品ID。`;
+      return `操作失败：${errorMsg}`;
+    }
+
+    function isValidStudentId(sid) {
+      if (!sid) return false;
+      const s = sid.trim();
+      return /^(19|20)\d{2}\d{6,10}$/.test(s) || /^\d{10,12}$/.test(s);
+    }
+
+    function isVerifiedUser() {
+      return !!(userProfile && userProfile.verified);
+    }
+
+    function requireVerified() {
+      if (!currentUser) { alert('请先登录'); return false; }
+      if (!isVerifiedUser()) {
+        alert('请先在「个人设置」完成学生证 AI 认证（填学号、姓名并上传学生证照片），认证通过后才能发帖/私聊/交易。');
+        document.getElementById('profileModalOverlay').style.display = 'flex';
+        return false;
+      }
+      return true;
+    }
+
+    function containsBannedWords(text) {
+      if (!text) return false;
+      return BANNED_WORDS.some(w => text.includes(w));
+    }
+
+    async function checkIsFriend(targetUserId) {
+      if (!currentUser) return false;
+      if (currentUser.id === targetUserId) return true;
+      const { data } = await supabaseClient.from('friendships')
+        .select('id').eq('status', 'accepted')
+        .or(`and(user1_id.eq.${currentUser.id},user2_id.eq.${targetUserId}),and(user1_id.eq.${targetUserId},user2_id.eq.${currentUser.id})`)
+        .maybeSingle();
+      return !!data;
+    }
+
+    function setupUnreadListener() {
+      if (!currentUser) return;
+      supabaseClient.channel('unread-messages')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+          const msg = payload.new;
+          if (msg && msg.receiver_id === currentUser.id && currentTab !== 'chat') {
+            unreadCount++;
+            updateUnreadDot();
+          }
+        }).subscribe();
+    }
+
+    function updateUnreadDot() {
+      const dot = document.getElementById('unreadDot');
+      if (!dot) return;
+      if (unreadCount > 0) { dot.style.display = 'inline-block'; dot.innerText = unreadCount > 99 ? '99+' : unreadCount; }
+      else dot.style.display = 'none';
+    }
+
+    window.viewUserProfile = async function(userId) {
+      if (!userId) return alert('无法获取该用户信息');
+      if (userId === currentUser?.id) { document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
+      const { data: p, error } = await supabaseClient.from('user_profiles').select('*').eq('id', userId).maybeSingle();
+      if (error || !p) return alert('找不到该用户资料');
+      const avatar = p.avatar_url || DEFAULT_AVATAR;
+      document.getElementById('viewUserAvatar').src = avatar;
+      document.getElementById('viewUserNickname').innerText = p.nickname;
+      document.getElementById('viewUserBio').innerText = p.bio || '';
+      document.getElementById('viewUserVerifyTag').innerText = p.verified ? '✅ 已通过学生证 AI 认证' : '未认证';
+      document.getElementById('userProfileOverlay').style.display = 'flex';
+
+      const actionBtn = document.getElementById('viewUserChatBtn');
+      if (!actionBtn) return;
+
+      if (!currentUser) {
+        actionBtn.innerText = '登录后加好友/发消息';
+        actionBtn.style.background = '#0ea5e9';
+        actionBtn.onclick = () => { document.getElementById('userProfileOverlay').style.display = 'none'; document.getElementById('authModalOverlay').style.display = 'flex'; };
+        return;
+      }
+
+      const isFriend = await checkIsFriend(p.id);
+      if (isFriend) {
+        actionBtn.innerText = '发消息';
+        actionBtn.style.background = '#0ea5e9';
+        actionBtn.onclick = () => {
+          document.getElementById('userProfileOverlay').style.display = 'none';
+          switchTab('chat');
+          setTimeout(() => openChatRoom(p.id, p.nickname, avatar, 'friend_chat'), 200);
+        };
+      } else {
+        actionBtn.innerText = '➕ 加好友';
+        actionBtn.style.background = '#6366f1';
+        actionBtn.onclick = async () => {
+          const note = prompt('请输入申请备注/来意：', '你好，我想加你为好友');
+          if (note === null) return;
+          const { error: insErr } = await supabaseClient.from('friendships').insert([{ user1_id: currentUser.id, user2_id: p.id, status: 'pending', apply_note: note.trim() }]);
+          if (insErr) alert(insErr.message.toLowerCase().includes('duplicate') ? '已发送过好友申请，请等待对方同意。' : translateError(insErr.message));
+          else { alert('好友申请已发送！'); document.getElementById('userProfileOverlay').style.display = 'none'; }
+        };
+      }
+    };
+    safeBind('closeUserProfile', 'onclick', () => document.getElementById('userProfileOverlay').style.display = 'none');
+
+    supabaseClient.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') document.getElementById('resetPwdModalOverlay').style.display = 'flex';
+    });
+
+    async function initUser() {
+      const hash = window.location.hash;
+      if (hash && hash.includes('type=recovery')) document.getElementById('resetPwdModalOverlay').style.display = 'flex';
+      const { data: { user } } = await supabaseClient.auth.getUser();
+      currentUser = user;
+      if (currentUser) {
+        const { data: profile } = await supabaseClient.from('user_profiles').select('*').eq('id', currentUser.id).maybeSingle();
+        userProfile = profile;
+        if (!userProfile && !(hash && hash.includes('type=recovery'))) {
+          document.getElementById('profileModalOverlay').style.display = 'flex';
+          document.getElementById('nicknameInput').value = currentUser.email.split('@')[0];
+        }
+        setupUnreadListener();
+      }
+      updateAuthUI();
+      fetchData();
+    }
+
+    function updateAuthUI() {
+      const area = document.getElementById('sidebar-user-area');
+      if (!area) return;
+      if (currentUser) {
+        const displayName = userProfile ? userProfile.nickname : currentUser.email.split('@')[0];
+        const avatar = userProfile && userProfile.avatar_url ? userProfile.avatar_url : DEFAULT_AVATAR;
+        const bio = userProfile && userProfile.bio ? userProfile.bio : currentUser.email;
+        area.innerHTML = `
+          <div class="sidebar-user" id="userInfoBtn">
+            <img src="${avatar}" class="avatar avatar-md">
+            <div class="name-box">
+              <span class="nickname">${displayName} ${isVerifiedUser() ? '✅' : ''}</span>
+              <span class="bio-sub">${bio}</span>
+            </div>
+          </div>`;
+        safeBind('userInfoBtn', 'onclick', () => {
+          document.getElementById('profileAvatarPreview').src = avatar;
+          document.getElementById('nicknameInput').value = displayName;
+          document.getElementById('bioInput').value = userProfile && userProfile.bio ? userProfile.bio : '';
+          document.getElementById('studentIdInput').value = userProfile && userProfile.student_id ? userProfile.student_id : '';
+          document.getElementById('realNameInput').value = userProfile && userProfile.real_name ? userProfile.real_name : '';
+          document.getElementById('myIdInput').value = currentUser.id;
+          document.getElementById('profileModalOverlay').style.display = 'flex';
+          loadVerifyStatus();
+        });
+      } else {
+        area.innerHTML = `<button id="loginBtn" class="auth-btn">登录 / 注册</button>`;
+        safeBind('loginBtn', 'onclick', () => document.getElementById('authModalOverlay').style.display = 'flex');
+      }
+    }
+
+    async function sendResetEmail(email) {
+      if (!email) return alert('请先填入邮箱');
+      const redirectUrl = "https://nlg-2007.github.io/campus-hub/";
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl });
+      if (error) alert(translateError(error.message));
+      else alert('重置密码链接已发送到你的邮箱，请查收（含垃圾箱）！');
+    }
+
+    safeBind('forgotPwdLink', 'onclick', async (e) => { e.preventDefault(); await sendResetEmail(document.getElementById('authEmail').value.trim()); });
+    safeBind('profileForgotPwdLink', 'onclick', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return alert('请先登录');
+      if (!confirm(`确定将重置密码邮件发送到 ${currentUser.email} 吗？`)) return;
+      await sendResetEmail(currentUser.email);
+    });
+
+    safeBind('authForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value;
+      const password = document.getElementById('authPassword').value;
+      const remember = document.getElementById('rememberMeCheck')?.checked;
+      const storage = remember ? window.localStorage : window.sessionStorage;
+      supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, storage }
+      });
+      try {
+        if (isLoginMode) {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          if (remember) localStorage.setItem('campus_remember_email', email);
+          else localStorage.removeItem('campus_remember_email');
+          alert('登录成功'); location.reload();
+        } else {
+          const { error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          alert('注册成功，请去邮箱验证后再登录。');
+          isLoginMode = true;
+          document.getElementById('authModalTitle').innerText = '登录';
+          document.getElementById('toggleAuthMode').innerText = '去注册';
+        }
+      } catch (err) { alert(translateError(err.message)); }
+    });
+
+    safeBind('toggleAuthMode', 'onclick', (e) => {
+      e.preventDefault();
+      isLoginMode = !isLoginMode;
+      document.getElementById('authModalTitle').innerText = isLoginMode ? '登录' : '注册';
+      document.getElementById('authSubmitBtn').innerText = isLoginMode ? '登录' : '注册';
+      e.target.innerText = isLoginMode ? '去注册' : '去登录';
+      document.getElementById('forgotPwdLink').style.display = isLoginMode ? 'block' : 'none';
+    });
+
+    safeBind('closeAuthModal', 'onclick', () => document.getElementById('authModalOverlay').style.display = 'none');
+    safeBind('closeProfileModal', 'onclick', () => { document.getElementById('profileModalOverlay').style.display = 'none'; if (verifyPollTimer) { clearInterval(verifyPollTimer); verifyPollTimer = null; } });
+
+    safeBind('resetPwdForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      const newPwd = document.getElementById('resetNewPwdInput').value;
+      const btn = document.getElementById('resetPwdSubmitBtn');
+      btn.innerText = '提交中...'; btn.disabled = true;
+      const { error } = await supabaseClient.auth.updateUser({ password: newPwd });
+      if (error) { alert(translateError(error.message)); btn.innerText = '确认修改'; btn.disabled = false; }
+      else { alert('密码重置成功！请重新登录。'); document.getElementById('resetPwdModalOverlay').style.display = 'none'; await supabaseClient.auth.signOut(); location.reload(); }
+    });
+
+    safeBind('avatarFileInput', 'onchange', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        if (file.size > 10 * 1024 * 1024) { alert('不能超过 10MB'); e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = (ev) => { document.getElementById('profileAvatarPreview').src = ev.target.result; };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    safeBind('studentCardFile', 'onchange', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        if (file.size > 10 * 1024 * 1024) { alert('图片不能超过 10MB'); e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const preview = document.getElementById('studentCardPreview');
+          preview.src = ev.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    safeBind('submitVerifyBtn', 'onclick', async () => {
+      if (!currentUser) return alert('请先登录');
+      const sid = document.getElementById('studentIdInput').value.trim();
+      const realName = document.getElementById('realNameInput').value.trim();
+      if (!isValidStudentId(sid)) return alert('学号格式不正确，请填 10-12 位学号或入学年份开头学号');
+      if (!realName) return alert('请填写真实姓名');
+      const file = document.getElementById('studentCardFile').files[0];
+      if (!file) return alert('请上传学生证/校园卡照片');
+
+      const btn = document.getElementById('submitVerifyBtn');
+      btn.innerText = '提交中...'; btn.disabled = true;
+
+      try {
+        const compressed = await compressImage(file, 1000, 0.8);
+        const fileName = `verify-${currentUser.id}-${Date.now()}.jpg`;
+        const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, compressed);
+        if (upErr) throw upErr;
+        const imageUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
+
+        if (userProfile) {
+          await supabaseClient.from('user_profiles').update({
+            student_id: sid, real_name: realName, verify_status: 'pending', verified: false, verify_reason: ''
+          }).eq('id', currentUser.id);
+        } else {
+          await supabaseClient.from('user_profiles').insert([{
+            id: currentUser.id, nickname: currentUser.email.split('@')[0], student_id: sid, real_name: realName, verify_status: 'pending', verified: false
+          }]);
+        }
+
+        const { error: insErr } = await supabaseClient.from('student_verifications').insert([{
+          user_id: currentUser.id, student_id: sid, real_name: realName, image_url: imageUrl, status: 'pending'
+        }]);
+        if (insErr) throw insErr;
+
+        document.getElementById('verifyStatusBox').innerText = '⏳ 已提交，AI 正在自动审核...';
+        // 每10秒轮询一次
+        if (verifyPollTimer) clearInterval(verifyPollTimer);
+        verifyPollTimer = setInterval(loadVerifyStatus, 10000);
+      } catch (err) {
+        alert(translateError(err.message));
+      } finally {
+        btn.innerText = '提交学生证认证'; btn.disabled = false;
+      }
+    });
+
+    async function loadVerifyStatus() {
+      if (!currentUser) return;
+      const box = document.getElementById('verifyStatusBox');
+      if (!box) return;
+      const { data: recs } = await supabaseClient.from('student_verifications').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(1);
+      const latest = recs && recs[0];
+      if (!latest) { box.innerText = '尚未提交认证'; return; }
+      if (latest.status === 'approved' || isVerifiedUser()) {
+        box.innerText = '✅ 认证通过';
+        if (verifyPollTimer) { clearInterval(verifyPollTimer); verifyPollTimer = null; }
+        const { data: profile } = await supabaseClient.from('user_profiles').select('*').eq('id', currentUser.id).maybeSingle();
+        userProfile = profile;
+        updateAuthUI();
+      } else if (latest.status === 'rejected') {
+        box.innerText = `❌ 认证未通过：${latest.reason || '信息不匹配'}`;
+        if (verifyPollTimer) { clearInterval(verifyPollTimer); verifyPollTimer = null; }
+      } else {
+        box.innerText = '⏳ 认证审核中...';
+      }
+    }
+
+    safeBind('profileForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      const nickname = document.getElementById('nicknameInput').value.trim();
+      const bio = document.getElementById('bioInput').value.trim();
+      if (nickname.length < 2) return alert('昵称至少2个字');
+      if (BANNED_WORDS.some(w => nickname.includes(w) || bio.includes(w))) return alert('包含违规词');
+      const btn = document.getElementById('nicknameSubmitBtn');
+      btn.innerText = '保存中...'; btn.disabled = true;
+      try {
+        let avatarUrl = userProfile ? userProfile.avatar_url : null;
+        const file = document.getElementById('avatarFileInput').files[0];
+        if (file) {
+          const compressed = await compressImage(file, 400, 0.8);
+          const fileName = `avatar-${currentUser.id}-${Date.now()}.jpg`;
+          const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, compressed);
+          if (upErr) throw upErr;
+          avatarUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
+        }
+        if (userProfile) {
+          const { error } = await supabaseClient.from('user_profiles').update({ nickname, avatar_url: avatarUrl, bio }).eq('id', currentUser.id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname, avatar_url: avatarUrl, bio }]);
+          if (error) throw error;
+        }
+        alert('已保存'); location.reload();
+      } catch (err) { alert(translateError(err.message)); btn.innerText = '保存'; btn.disabled = false; }
+    });
+
+    safeBind('passwordForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      const oldPwd = document.getElementById('oldPasswordInput').value;
+      const newPwd = document.getElementById('newPasswordInput').value;
+      const btn = document.getElementById('pwdSubmitBtn');
+      btn.innerText = '更新中...'; btn.disabled = true;
+      const { error: signInError } = await supabaseClient.auth.signInWithPassword({ email: currentUser.email, password: oldPwd });
+      if (signInError) { alert(translateError(signInError.message)); btn.innerText = '更新密码'; btn.disabled = false; return; }
+      const { error: updateError } = await supabaseClient.auth.updateUser({ password: newPwd });
+      if (updateError) alert(translateError(updateError.message));
+      else { alert('修改成功'); document.getElementById('oldPasswordInput').value = ''; document.getElementById('newPasswordInput').value = ''; }
+      btn.innerText = '更新密码'; btn.disabled = false;
+    });
+
+    safeBind('logoutBtn', 'onclick', async () => {
+      if (!confirm('确定退出登录？')) return;
+      await supabaseClient.auth.signOut();
+      localStorage.removeItem('campus_remember_email');
+      location.reload();
+    });
+
+    function renderTopControls() {
+      if (!topControls) return;
+      if (currentTab === 'lost' || currentTab === 'trade') {
+        const categories = currentTab === 'lost'
+          ? [{ v: 'all', t: '全部' }, { v: '丢失', t: '丢失' }, { v: '捡到', t: '捡到' }]
+          : [{ v: 'all', t: '全部' }, { v: '教材', t: '教材' }, { v: '数码', t: '数码' }, { v: '生活用品', t: '生活用品' }, { v: '证件', t: '证件' }, { v: '其他', t: '其他' }];
+        topControls.innerHTML = `
+          <div class="search-input-wrap">
+            <input type="text" id="searchKeywordInput" placeholder="搜索物品名称/描述..." value="${currentSearch}">
+            <button type="button" id="searchKeywordBtn">🔍</button>
+          </div>
+          ${categories.map(c => `<button type="button" class="filter-btn ${currentFilter === c.v ? 'active' : ''}" data-filter="${c.v}">${c.t}</button>`).join('')}
+          ${currentTab === 'trade' ? `<div class="price-filter"><input type="number" id="minPriceInput" placeholder="最低价" value="${currentMinPrice}"><span>-</span><input type="number" id="maxPriceInput" placeholder="最高价" value="${currentMaxPrice}"></div>` : ''}
+        `;
+        safeBind('searchKeywordBtn', 'onclick', () => { currentSearch = document.getElementById('searchKeywordInput').value.trim(); fetchData(); });
+        topControls.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.onclick = () => {
+            currentFilter = btn.dataset.filter;
+            topControls.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            fetchData();
+          };
+        });
+        if (currentTab === 'trade') {
+          const minIn = document.getElementById('minPriceInput');
+          const maxIn = document.getElementById('maxPriceInput');
+          if (minIn) minIn.onchange = () => { currentMinPrice = minIn.value; fetchData(); };
+          if (maxIn) maxIn.onchange = () => { currentMaxPrice = maxIn.value; fetchData(); };
+        }
+      } else {
+        topControls.innerHTML = '';
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      isSelectMode = false;
+      currentFilter = 'all';
+      currentSearch = '';
+      currentMinPrice = '';
+      currentMaxPrice = '';
+      if (tab === 'chat') { unreadCount = 0; updateUnreadDot(); }
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const active = document.getElementById(`nav-${tab}`);
+      if (active) active.classList.add('active');
+      const titles = { lost: '🔍 失物招领', trade: '💸 二手交易', gossip: '💬 闲聊区', favorite: '⭐ 我的收藏', friend: '🤝 好友', chat: '✉️ 我的私信', mine: '📂 我的发布' };
+      if (pageTitle) pageTitle.innerText = titles[tab] || '';
+      if (bottomPublishBar) bottomPublishBar.style.display = (tab === 'lost' || tab === 'trade') ? 'block' : 'none';
+      if (gossipFixedArea) {
+        if (tab === 'gossip') gossipFixedArea.style.display = 'block';
+        else { gossipFixedArea.style.display = 'none'; gossipFixedArea.innerHTML = ''; }
+      }
+      renderTopControls();
+      fetchData();
+    }
+    ['lost', 'trade', 'gossip', 'favorite', 'friend', 'chat', 'mine'].forEach(tab => safeBind(`nav-${tab}`, 'onclick', () => switchTab(tab)));
+
+    async function fetchData() {
+      if (!currentUser && ['mine', 'chat', 'friend', 'favorite'].includes(currentTab)) {
+        safeSetHTML('data-container', '');
+        if (emptyState) { emptyState.style.display = 'block'; emptyState.innerText = '请先登录 🙋'; }
+        return;
+      }
+      showSkeleton();
+      if (emptyState) emptyState.style.display = 'none';
+      try {
+        if (currentTab === 'gossip') await renderGossip();
+        else if (currentTab === 'chat') await renderChatCenter();
+        else if (currentTab === 'friend') await renderFriends();
+        else if (currentTab === 'favorite') await renderFavorites();
+        else if (currentTab === 'mine') {
+          const [res1, res2] = await Promise.all([
+            supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id),
+            supabaseClient.from('second_hand').select('*').eq('user_id', currentUser.id)
+          ]);
+          allItems = [...(res1.data||[]).map(d=>({...d,_table:'lost_found'})), ...(res2.data||[]).map(d=>({...d,_table:'second_hand'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+          await enrichItemsWithProfiles(allItems);
+          renderCards();
+        } else {
+          const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
+          let query = supabaseClient.from(table).select('*');
+          if (currentFilter !== 'all') query = query.eq('category', currentFilter);
+          const { data, error } = await query.order('created_at', { ascending: false });
+          if (error) throw error;
+          allItems = data || [];
+          if (currentSearch) {
+            const kw = currentSearch.toLowerCase();
+            allItems = allItems.filter(i => (i.item_name||'').toLowerCase().includes(kw) || (i.description||'').toLowerCase().includes(kw));
+          }
+          if (currentTab === 'trade') {
+            if (currentMinPrice !== '') allItems = allItems.filter(i => (parseFloat(i.price)||0) >= parseFloat(currentMinPrice));
+            if (currentMaxPrice !== '') allItems = allItems.filter(i => (parseFloat(i.price)||0) <= parseFloat(currentMaxPrice));
+          }
+          await enrichItemsWithProfiles(allItems);
+          renderCards();
+        }
+      } catch (err) { alert(translateError(err.message)); }
+    }
+
+    async function enrichItemsWithProfiles(items) {
+      if (!items || items.length === 0) return;
+      const userIds = [...new Set(items.map(i => i.user_id).filter(Boolean))];
+      if (userIds.length === 0) return;
+      const { data: profs } = await supabaseClient.from('user_profiles').select('id, nickname, avatar_url, verified').in('id', userIds);
+      const map = new Map(); (profs || []).forEach(p => map.set(p.id, p));
+      items.forEach(item => { item._profile = map.get(item.user_id) || null; });
+    }
+
+    function getItemImages(item) {
+      let imgs = [];
+      if (Array.isArray(item.image_urls) && item.image_urls.length > 0) imgs = item.image_urls.filter(u => u);
+      else if (item.image_url && !item.image_url.includes('placeholder')) imgs = [item.image_url];
+      return imgs;
+    }
+
+    async function isFavorited(itemId, table) {
+      if (!currentUser) return false;
+      const { data, error } = await supabaseClient.from('favorites').select('id').eq('user_id', currentUser.id).eq('item_id', String(itemId)).eq('item_table', table).maybeSingle();
+      if (error) { console.error(error); return false; }
+      return !!data;
+    }
+
+    async function toggleFavorite(itemId, table) {
+      if (!currentUser) return alert('请先登录');
+      const fav = await isFavorited(itemId, table);
+      if (fav) {
+        const { error } = await supabaseClient.from('favorites').delete().eq('user_id', currentUser.id).eq('item_id', String(itemId)).eq('item_table', table);
+        if (error) return alert(translateError(error.message));
+        alert('已取消收藏');
+      } else {
+        const { error } = await supabaseClient.from('favorites').insert([{ user_id: currentUser.id, item_id: String(itemId), item_table: table }]);
+        if (error) return alert(translateError(error.message));
+        alert('已收藏');
+      }
+      fetchData();
+    }
+
+    async function renderFavorites() {
+      safeSetHTML('data-container', '');
+      const { data: favs, error } = await supabaseClient.from('favorites').select('*').eq('user_id', currentUser.id);
+      if (error) { alert(translateError(error.message)); return; }
+      if (!favs || favs.length === 0) {
+        if (emptyState) { emptyState.style.display = 'block'; emptyState.innerText = '还没有收藏任何信息～'; }
+        return;
+      }
+      const favLostIds = favs.filter(f => f.item_table === 'lost_found').map(f => f.item_id);
+      const favTradeIds = favs.filter(f => f.item_table === 'second_hand').map(f => f.item_id);
+      const [res1, res2] = await Promise.all([
+        favLostIds.length ? supabaseClient.from('lost_found').select('*').in('id', favLostIds) : Promise.resolve({ data: [] }),
+        favTradeIds.length ? supabaseClient.from('second_hand').select('*').in('id', favTradeIds) : Promise.resolve({ data: [] })
+      ]);
+      allItems = [...(res1.data||[]).map(d=>({...d,_table:'lost_found'})), ...(res2.data||[]).map(d=>({...d,_table:'second_hand'}))];
+      await enrichItemsWithProfiles(allItems);
+      renderCards();
+    }
+
+    function renderCards() {
+      if (!allItems || allItems.length === 0) {
+        safeSetHTML('data-container', '');
+        if (emptyState) emptyState.style.display = 'block';
+        return;
+      }
+      if (emptyState) emptyState.style.display = 'none';
+      safeSetHTML('data-container', '');
+
+      const container = document.getElementById('data-container');
+      if (currentTab === 'mine') {
+        const batchBar = document.createElement('div');
+        batchBar.className = 'batch-bar';
+        batchBar.innerHTML = `
+          <button type="button" class="select-toggle-btn ${isSelectMode ? 'active' : ''}" id="toggleSelectModeBtn">${isSelectMode ? '退出选择' : '选择'}</button>
+          ${isSelectMode ? `<label class="select-all-label"><input type="checkbox" id="selectAllMine"> 全选</label><button type="button" class="batch-del-btn" id="batchDeleteMineBtn">删除选中</button>` : ''}`;
+        container.appendChild(batchBar);
+
+        safeBind('toggleSelectModeBtn', 'onclick', () => { isSelectMode = !isSelectMode; renderCards(); });
+        if (isSelectMode) {
+          safeBind('selectAllMine', 'onchange', (e) => { document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = e.target.checked; }); });
+          safeBind('batchDeleteMineBtn', 'onclick', async () => {
+            const checkedBoxes = Array.from(document.querySelectorAll('.card-select-checkbox:checked'));
+            if (checkedBoxes.length === 0) return alert('请先勾选要删除的信息');
+            if (!confirm(`确定删除选中的 ${checkedBoxes.length} 条信息吗？`)) return;
+            try {
+              const lostIds = [], tradeIds = [];
+              checkedBoxes.forEach(cb => {
+                const [table, id] = cb.dataset.key.split(':');
+                if (table === 'lost_found') lostIds.push(id); else tradeIds.push(id);
+              });
+              if (lostIds.length) await supabaseClient.from('lost_found').delete().in('id', lostIds);
+              if (tradeIds.length) await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+              alert('删除成功'); isSelectMode = false; fetchData();
+            } catch (err) { alert(translateError(err.message)); }
+          });
+        }
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'cards-grid';
+
+      allItems.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const isAnon = item.is_anonymous;
+        const prof = item._profile;
+        const displayName = isAnon ? '匿名用户' : (prof ? prof.nickname : (item.user_nickname || '同学'));
+        const displayAvatar = isAnon ? DEFAULT_AVATAR : (prof && prof.avatar_url ? prof.avatar_url : DEFAULT_AVATAR);
+        const imgs = getItemImages(item);
+        const coverUrl = imgs.length > 0 ? imgs[0] : (item.video_cover_url || 'https://via.placeholder.com/300x160?text=暂无封面');
+
+        if (currentTab === 'mine' && isSelectMode) {
+          const cb = document.createElement('input');
+          cb.type = 'checkbox'; cb.className = 'card-select-checkbox'; cb.dataset.key = `${item._table}:${item.id}`;
+          cb.onclick = (e) => e.stopPropagation();
+          card.appendChild(cb);
+        }
+
+        const statusClass = (item.status === '已售出' || item.status === '已找回' || item.status === '已认领') ? 'status-done' : 'status-active';
+        const statusText = item.status || (item._table === 'second_hand' ? '在售' : '进行中');
+
+        card.innerHTML += `
+          <img class="card-img" src="${coverUrl}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x160?text=封面加载失败'">
+          <div class="card-body">
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              ${item.category ? `<span class="card-category">${item.category}</span>` : ''}
+              <span class="card-status ${statusClass}">${statusText}</span>
+            </div>
+            <div class="card-title">${item.item_name || '未命名'}</div>
+            <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
+            <div class="card-seller" onclick="event.stopPropagation(); ${isAnon ? 'alert(\'该发布为匿名，无法查看主页\')' : `viewUserProfile('${item.user_id}')`}">
+              <img src="${displayAvatar}" class="avatar avatar-sm"><span>${displayName} ${prof && prof.verified && !isAnon ? '✅' : ''}</span>
+            </div>
+          </div>`;
+
+        if (currentTab === 'mine' && !isSelectMode) {
+          const editBtn = document.createElement('button');
+          editBtn.innerText = '编辑';
+          editBtn.className = 'del-btn';
+          editBtn.style.cssText = 'position:absolute; top:10px; right:10px; background:rgba(255,255,255,0.9); padding:4px 10px; border-radius:8px; z-index:5;';
+          editBtn.onclick = (e) => { e.stopPropagation(); openEditModal(item); };
+          card.appendChild(editBtn);
+        }
+
+        card.onclick = (e) => {
+          if (e.target && e.target.classList && e.target.classList.contains('card-select-checkbox')) return;
+          openDetailModal(item, item._table || (currentTab === 'lost' ? 'lost_found' : 'second_hand'));
+        };
+        grid.appendChild(card);
+      });
+      container.appendChild(grid);
+    }
+
+    function renderGossipMediaPreviews() {
+      const grid = document.getElementById('gossipPreviewGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      gossipMediaFiles.forEach((item, idx) => {
+        const div = document.createElement('div'); div.className = 'multi-preview-item';
+        if (item.type === 'video') { const v = document.createElement('video'); v.src = URL.createObjectURL(item.file); v.muted = true; div.appendChild(v); }
+        else { const img = document.createElement('img'); img.src = URL.createObjectURL(item.file); div.appendChild(img); }
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'preview-remove-btn'; rm.innerText = '×';
+        rm.onclick = () => { gossipMediaFiles.splice(idx, 1); renderGossipMediaPreviews(); };
+        div.appendChild(rm); grid.appendChild(div);
+      });
+    }
+
+    function getGossipMediaList(msg) {
+      let list = [];
+      if (Array.isArray(msg.media_urls) && msg.media_urls.length > 0) {
+        list = msg.media_urls.map(u => typeof u === 'string' ? { url: u, type: u.match(/\.(mp4|webm|mov)$/i) ? 'video' : 'image' } : u).filter(x => x && x.url);
+      } else if (msg.media_url) {
+        list = [{ url: msg.media_url, type: msg.media_type || 'image' }];
+      }
+      return list;
+    }
+
+    async function renderGossip() {
+      if (gossipFixedArea) {
+        gossipFixedArea.innerHTML = `
+          <div class="gossip-bottom-input">
+            <textarea id="gossipInput" rows="2" placeholder="今天有什么想说的？来这里闲聊一下吧..."></textarea>
+            <div class="multi-preview-grid" id="gossipPreviewGrid" style="margin-top:0;"></div>
+            <div class="gossip-toolbar">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label class="media-upload-btn" style="width:auto; border-radius:20px; padding:0 12px; height:36px; font-size:13px;">
+                  📎 上传图片/视频(可多选)<input type="file" id="gossipMediaFile" accept="image/*,video/*" multiple style="display:none;">
+                </label>
+                <span id="gossipFilePreview" style="font-size:12px; color:#64748b;"></span>
+                <button type="button" class="emoji-btn" onclick="toggleEmoji('gossipInput')">😀</button>
+                <label class="anon-label"><input type="checkbox" id="gossipAnonymous"> 匿名发布</label>
+              </div>
+              <button id="sendGossipBtn" type="button" class="send-gossip-btn">发布</button>
+            </div>
+          </div>`;
+        gossipFixedArea.style.display = 'block';
+      }
+
+      gossipMediaFiles = []; renderGossipMediaPreviews();
+      safeBind('gossipMediaFile', 'onchange', (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const file of files) {
+          if (file.size > 50 * 1024 * 1024) { alert(`文件 ${file.name} 超过 50MB`); continue; }
+          if (gossipMediaFiles.length >= 9) { alert('最多上传 9 个文件'); break; }
+          const type = file.type.startsWith('video/') ? 'video' : 'image';
+          gossipMediaFiles.push({ file, type });
+        }
+        e.target.value = '';
+        document.getElementById('gossipFilePreview').innerText = gossipMediaFiles.length ? `已选 ${gossipMediaFiles.length} 个` : '';
+        renderGossipMediaPreviews();
+      });
+
+      const { data: gossips, error } = await supabaseClient.from('gossip').select('*').order('created_at', { ascending: false });
+      if (error) throw error;
+
+      const container = document.createElement('div');
+      container.className = 'gossip-container';
+      container.innerHTML = `<div class="gossip-list" id="gossipList"></div>`;
+      safeSetHTML('data-container', '');
+      const main = document.getElementById('data-container');
+      if (main) main.appendChild(container);
+
+      const list = document.getElementById('gossipList');
+      if (!gossips || gossips.length === 0) {
+        list.innerHTML = '<div style="text-align:center; padding:40px; color:#94a3b8;">这里静悄悄的，发条闲聊吧～</div>';
+      } else {
+        const gossipIds = gossips.map(g => g.id);
+        const { data: allComments } = await supabaseClient.from('gossip_comments').select('*').in('gossip_id', gossipIds).order('created_at', { ascending: true });
+        const commentMap = new Map();
+        (allComments || []).forEach(c => { if (!commentMap.has(c.gossip_id)) commentMap.set(c.gossip_id, []); commentMap.get(c.gossip_id).push(c); });
+
+        for (const msg of gossips) {
+          const item = document.createElement('div');
+          item.className = 'gossip-item';
+          const time = new Date(msg.created_at).toLocaleString('zh-CN', {hour12: false});
+          const displayName = msg.is_anonymous ? '匿名用户' : (msg.user_nickname || '匿名');
+          const avatar = msg.is_anonymous ? DEFAULT_AVATAR : (msg.user_avatar || DEFAULT_AVATAR);
+
+          const comments = commentMap.get(msg.id) || [];
+          const commentsHtml = comments.map(c => {
+            const cName = c.is_anonymous ? '匿名用户' : (c.user_nickname || '匿名');
+            const cAvatar = c.is_anonymous ? DEFAULT_AVATAR : (c.user_avatar || DEFAULT_AVATAR);
+            return `
+              <div class="comment-item">
+                <img src="${cAvatar}" class="avatar avatar-sm" onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">
+                <div class="comment-content-box"><strong onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">${cName}</strong>${c.content}</div>
+                ${currentUser && c.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteComment('${c.id}')">删除</button>` : `<button class="report-btn" onclick="reportTarget('${c.id}','gossip_comment')">举报</button>`}
+              </div>`;
+          }).join('');
+
+          const mediaList = getGossipMediaList(msg);
+          const mediaHtml = mediaList.length ? `<div class="gossip-media-grid">${mediaList.map(m => m.type === 'video' ? `<video src="${m.url}" class="gossip-media-video" controls></video>` : `<img src="${m.url}" class="gossip-media-item" onclick="openLightbox('${m.url}')">`).join('')}</div>` : '';
+
+          item.innerHTML = `
+            <div class="gossip-header">
+              <div class="gossip-user" onclick="${msg.is_anonymous ? '' : `viewUserProfile('${msg.user_id}')`}">
+                <img src="${avatar}" class="avatar avatar-sm">
+                <div><span class="gossip-user-name">${displayName}</span><span style="font-size:11px; color:#94a3b8; margin-left:8px;">${time}</span></div>
+              </div>
+              <div>
+                ${currentUser && msg.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteGossip('${msg.id}')">删除</button>` : `<button class="report-btn" onclick="reportTarget('${msg.id}','gossip')">举报</button>`}
+              </div>
+            </div>
+            <div class="gossip-content">${msg.content || ''}</div>
+            ${mediaHtml}
+            <div class="comment-area">
+              ${commentsHtml}
+              <div class="comment-input-box">
+                <input type="text" id="comment-input-${msg.id}" placeholder="写评论...">
+                <button type="button" class="emoji-btn" onclick="toggleEmoji('comment-input-${msg.id}')">😀</button>
+                <label class="anon-label"><input type="checkbox" id="comment-anon-${msg.id}"> 匿名</label>
+                <button onclick="submitComment('${msg.id}')">回复</button>
+              </div>
+            </div>`;
+          list.appendChild(item);
+        }
+      }
+
+      safeBind('sendGossipBtn', 'onclick', async () => {
+        if (!requireVerified()) return;
+        if (!userProfile) { document.getElementById('profileModalOverlay').style.display = 'flex'; return alert('请先设置昵称'); }
+        const content = document.getElementById('gossipInput').value.trim();
+        if (containsBannedWords(content)) return alert('内容包含违规词，已被 AI/系统拦截');
+        if (!content && gossipMediaFiles.length === 0) return;
+        const isAnon = document.getElementById('gossipAnonymous').checked;
+        const btn = document.getElementById('sendGossipBtn');
+        btn.innerText = '发送中...'; btn.disabled = true;
+        try {
+          const uploadedMediaList = [];
+          for (let i = 0; i < gossipMediaFiles.length; i++) {
+            const m = gossipMediaFiles[i];
+            let fileToUpload = m.file;
+            if (m.type === 'image') fileToUpload = await compressImage(fileToUpload, 1200, 0.75);
+            const fileExt = fileToUpload.name.split('.').pop() || (m.type === 'video' ? 'mp4' : 'jpg');
+            const fileName = `gossip-${currentUser.id}-${Date.now()}-${i}.${fileExt}`;
+            const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, fileToUpload);
+            if (upErr) throw upErr;
+            uploadedMediaList.push({ url: supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl, type: m.type });
+          }
+          const first = uploadedMediaList[0] || null;
+          const { error } = await supabaseClient.from('gossip').insert([{
+            user_id: currentUser.id, user_nickname: userProfile.nickname, user_avatar: userProfile.avatar_url,
+            content, media_url: first ? first.url : null, media_type: first ? first.type : null,
+            media_urls: uploadedMediaList, is_anonymous: isAnon
+          }]);
+          if (error) throw error;
+          gossipMediaFiles = [];
+          fetchData();
+        } catch (err) { alert(translateError(err.message)); btn.innerText = '发布'; btn.disabled = false; }
+      });
+    }
+
+    window.deleteGossip = async (id) => { if (!confirm('确定删除这条发言吗？')) return; await supabaseClient.from('gossip').delete().eq('id', id); fetchData(); };
+    window.deleteComment = async (id) => { if (!confirm('确定删除这条评论吗？')) return; await supabaseClient.from('gossip_comments').delete().eq('id', id); fetchData(); };
+    window.submitComment = async (gossipId) => {
+      if (!requireVerified()) return;
+      if (!userProfile) return alert('请先登录并设置昵称');
+      const input = document.getElementById(`comment-input-${gossipId}`);
+      if (!input || !input.value.trim()) return;
+      const anonBox = document.getElementById(`comment-anon-${gossipId}`);
+      if (containsBannedWords(input.value.trim())) return alert('评论包含违规词');
+      const { error } = await supabaseClient.from('gossip_comments').insert([{
+        gossip_id: gossipId, user_id: currentUser.id, user_nickname: userProfile.nickname,
+        user_avatar: userProfile.avatar_url, content: input.value.trim(), is_anonymous: anonBox ? anonBox.checked : false
+      }]);
+      if (error) alert(translateError(error.message)); else fetchData();
+    };
+
+    window.reportTarget = async function(targetId, targetType) {
+      if (!currentUser) return alert('请先登录后举报');
+      const reason = prompt('请输入举报原因（如：广告、诈骗、代写、辱骂等）：', '违规内容');
+      if (reason === null) return;
+      const { error } = await supabaseClient.from('reports').insert([{
+        reporter_id: currentUser.id, target_id: String(targetId), target_type: targetType, reason: reason.trim()
+      }]);
+      if (error) return alert(translateError(error.message));
+      alert('举报已提交，感谢监督！');
+    };
+
+    async function renderFriends() {
+      safeSetHTML('data-container', `
+        <div class="friend-container">
+          <div class="search-friend-box">
+            <input type="text" id="searchFriendInput" placeholder="输入昵称或 ID 搜索...">
+            <button id="searchFriendBtn">搜索</button>
+          </div>
+          <div id="searchResultArea"></div>
+          <h3 style="margin:16px 0; font-size:16px; color:#0ea5e9;">📩 好友申请</h3>
+          <div id="friendRequestList">加载中...</div>
+          <h3 style="margin:16px 0; font-size:16px;">👥 我的好友</h3>
+          <div id="friendList">加载中...</div>
+        </div>`);
+
+      safeBind('searchFriendBtn', 'onclick', async () => {
+        const keyword = document.getElementById('searchFriendInput').value.trim();
+        if (!keyword) return alert('请输入关键词');
+        const { data: profiles, error } = await supabaseClient.from('user_profiles').select('*').or(`nickname.ilike.%${keyword}%,id.eq.${keyword.length === 36 ? keyword : '00000000-0000-0000-0000-000000000000'}`).limit(5);
+        if (error) return alert(translateError(error.message));
+        const area = document.getElementById('searchResultArea');
+        if (!profiles || profiles.length === 0) { area.innerHTML = '<div style="color:#ef4444; padding:10px;">未找到匹配用户</div>'; return; }
+        area.innerHTML = '';
+        profiles.forEach((p, index) => {
+          const avatar = p.avatar_url || DEFAULT_AVATAR;
+          const div = document.createElement('div'); div.className = 'friend-card';
+          div.innerHTML = `<div class="friend-info"><img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name">${p.nickname} ${p.verified ? '✅' : ''}</span><span class="friend-id">ID: ${p.id}</span></div></div><button class="add-friend-btn" id="add-btn-${index}">申请添加</button>`;
+          area.appendChild(div);
+          safeBind(`add-btn-${index}`, 'onclick', async () => {
+            const note = prompt('请输入申请备注/来意：', '你好，我想加你为好友');
+            if (note === null) return;
+            const { error } = await supabaseClient.from('friendships').insert([{ user1_id: currentUser.id, user2_id: p.id, status: 'pending', apply_note: note.trim() }]);
+            if (error) alert(translateError(error.message)); else { alert('已发送申请'); renderFriends(); }
+          });
+        });
+      });
+
+      const { data: requests } = await supabaseClient.from('friendships').select('*').eq('user2_id', currentUser.id).eq('status', 'pending');
+      const reqList = document.getElementById('friendRequestList');
+      if (reqList) {
+        if (!requests || requests.length === 0) reqList.innerHTML = '<div style="color:#94a3b8; font-size:14px; padding:10px;">暂无申请</div>';
+        else {
+          const { data: profs } = await supabaseClient.from('user_profiles').select('*').in('id', requests.map(r => r.user1_id));
+          reqList.innerHTML = '';
+          requests.forEach(req => {
+            const p = profs?.find(pr => pr.id === req.user1_id); if (!p) return;
+            const div = document.createElement('div'); div.className = 'friend-card';
+            div.innerHTML = `<div class="friend-info"><img src="${p.avatar_url || DEFAULT_AVATAR}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name">${p.nickname}</span><span class="friend-id" style="color:#0ea5e9;">备注：${req.apply_note || '无'}</span></div></div><button class="add-friend-btn" id="acc-${req.id}">同意</button>`;
+            reqList.appendChild(div);
+            safeBind(`acc-${req.id}`, 'onclick', async () => {
+              const { error } = await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', req.id);
+              if (error) alert(translateError(error.message)); else renderFriends();
+            });
+          });
+        }
+      }
+
+      const { data: friendships } = await supabaseClient.from('friendships').select('*').eq('status', 'accepted').or(`user1_id.eq.${currentUser.id},user2_id.eq.${currentUser.id}`);
+      const list = document.getElementById('friendList');
+      if (list) {
+        if (!friendships || friendships.length === 0) list.innerHTML = '<div style="color:#94a3b8; padding:10px;">暂无好友</div>';
+        else {
+          const friendIds = friendships.map(f => f.user1_id === currentUser.id ? f.user2_id : f.user1_id);
+          const { data: profs } = await supabaseClient.from('user_profiles').select('*').in('id', friendIds);
+          list.innerHTML = '';
+          (profs || []).forEach((p, index) => {
+            const avatar = p.avatar_url || DEFAULT_AVATAR;
+            const record = friendships.find(f => f.user1_id === p.id || f.user2_id === p.id);
+            const remark = record && record.friend_remark ? record.friend_remark : null;
+            const showName = remark ? `${remark} (${p.nickname})` : p.nickname;
+            const div = document.createElement('div'); div.className = 'friend-card';
+            div.innerHTML = `<div class="friend-info"><img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name" onclick="viewUserProfile('${p.id}')">${showName}</span><span class="friend-id">ID: ${p.id.slice(0,8)}...</span></div></div><div style="display:flex; gap:8px;"><button class="add-friend-btn remark-btn" id="remark-btn-${index}">改备注</button><button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button><button class="add-friend-btn danger" id="del-btn-${index}">删除</button></div>`;
+            list.appendChild(div);
+            safeBind(`remark-btn-${index}`, 'onclick', async () => {
+              const newRemark = prompt('输入给 TA 的备注名（留空取消）：', remark || '');
+              if (newRemark === null) return;
+              const { error } = await supabaseClient.from('friendships').update({ friend_remark: newRemark.trim() || null }).eq('id', record.id);
+              if (error) alert(translateError(error.message)); else { alert('备注已更新'); renderFriends(); }
+            });
+            safeBind(`chat-btn-${index}`, 'onclick', () => { switchTab('chat'); setTimeout(() => openChatRoom(p.id, showName, avatar, 'friend_chat'), 200); });
+            safeBind(`del-btn-${index}`, 'onclick', async () => {
+              if (!confirm(`确定删除好友 ${showName} 吗？`)) return;
+              await supabaseClient.from('friendships').delete().eq('id', record.id);
+              renderFriends();
+            });
+          });
+        }
+      }
+    }
+
+    async function renderChatCenter() {
+      safeSetHTML('data-container', `
+        <div class="chat-layout">
+          <div class="chat-sidebar">
+            <div class="chat-sidebar-header">联系人列表</div>
+            <div class="contact-list" id="contactList"><div style="padding:20px; text-align:center; color:#94a3b8;">加载中...</div></div>
+          </div>
+          <div class="chat-main" id="chatMain">
+            <div class="chat-main-empty"><span style="font-size:40px;">💬</span><span>选择好友开始聊天</span></div>
+          </div>
+        </div>`);
+
+      const { data: sentMsgs } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id);
+      const { data: receivedMsgs } = await supabaseClient.from('messages').select('*').eq('receiver_id', currentUser.id);
+      const msgs = [...(sentMsgs || []), ...(receivedMsgs || [])].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+      const contactMap = new Map();
+      msgs.forEach(m => { const otherId = m.sender_id === currentUser.id ? m.receiver_id : m.sender_id; if (!contactMap.has(otherId)) contactMap.set(otherId, { id: otherId, item_id: m.item_id }); });
+
+      const list = document.getElementById('contactList');
+      if (!list) return;
+      if (contactMap.size === 0) { list.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8;">暂无记录</div>'; return; }
+
+      const { data: profiles } = await supabaseClient.from('user_profiles').select('*').in('id', Array.from(contactMap.keys()));
+      const profileMap = new Map(); profiles?.forEach(p => profileMap.set(p.id, p));
+      list.innerHTML = '';
+      contactMap.forEach((info, otherId) => {
+        const p = profileMap.get(otherId);
+        const nickname = p ? p.nickname : '用户';
+        const avatar = p && p.avatar_url ? p.avatar_url : DEFAULT_AVATAR;
+        const div = document.createElement('div'); div.className = 'contact-item';
+        div.innerHTML = `<img src="${avatar}" class="avatar avatar-md" onclick="event.stopPropagation(); viewUserProfile('${otherId}')"><div class="contact-info"><span class="contact-name">${nickname}</span><span class="contact-item-title">${info.item_id === 'friend_chat' ? '好友私聊' : '物品咨询'}</span></div>`;
+        div.onclick = () => { document.querySelectorAll('.contact-item').forEach(el => el.classList.remove('active')); div.classList.add('active'); openChatRoom(otherId, nickname, avatar, info.item_id); };
+        list.appendChild(div);
+      });
+    }
+
+    async function openChatRoom(receiverId, nickname, avatar, itemId) {
+      currentChatItemId = itemId; currentReceiverId = receiverId;
+      const main = document.getElementById('chatMain'); if (!main) return;
+      main.innerHTML = `
+        <div class="chat-main-header" onclick="viewUserProfile('${receiverId}')"><img src="${avatar}" class="avatar avatar-sm"><span>${nickname}</span></div>
+        <div class="chat-main-messages" id="chatMessages"></div>
+        <div class="chat-main-input">
+          <label class="media-upload-btn">📎<input type="file" id="chatMediaInput" accept="image/*,video/*" style="display:none;"></label>
+          <button type="button" class="emoji-btn" onclick="toggleEmoji('chatInput')">😀</button>
+          <input type="text" id="chatInput" placeholder="输入消息...">
+          <button id="sendChatBtn">发送</button>
+        </div>`;
+      const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', receiverId).eq('item_id', itemId);
+      const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', receiverId).eq('receiver_id', currentUser.id).eq('item_id', itemId);
+      const data = [...(sent || []), ...(received || [])].sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+      const chatBox = document.getElementById('chatMessages'); if (!chatBox) return;
+      chatBox.innerHTML = data.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">发个消息打招呼吧～</div>' : '';
+      data.forEach(msg => {
+        const div = document.createElement('div'); div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
+        if (msg.media_url) div.innerHTML = msg.media_type === 'video' ? `<video src="${msg.media_url}" class="chat-media" controls></video>` : `<img src="${msg.media_url}" class="chat-media" onclick="openLightbox('${msg.media_url}')">`;
+        else div.innerText = msg.content;
+        chatBox.appendChild(div);
+      });
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      safeBind('chatMediaInput', 'onchange', async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const isVideo = file.type.startsWith('video/');
+        if (file.size > 50 * 1024 * 1024) { alert('不超过50MB'); e.target.value = ''; return; }
+        if (!confirm(`确定发送这个${isVideo ? '视频' : '图片'}吗？`)) { e.target.value = ''; return; }
+        let fileToUpload = file;
+        if (!isVideo) fileToUpload = await compressImage(file, 1200, 0.75);
+        const fileName = `chat-${currentUser.id}-${Date.now()}.${fileToUpload.name.split('.').pop() || 'jpg'}`;
+        alert('上传中...');
+        const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, fileToUpload);
+        if (upErr) return alert(translateError(upErr.message));
+        const { data: { publicUrl } } = supabaseClient.storage.from('images').getPublicUrl(fileName);
+        await supabaseClient.from('messages').insert({ sender_id: currentUser.id, receiver_id: receiverId, item_id: itemId, content: '', media_url: publicUrl, media_type: isVideo ? 'video' : 'image' });
+        openChatRoom(receiverId, nickname, avatar, itemId);
+      });
+      safeBind('sendChatBtn', 'onclick', async () => {
+        const input = document.getElementById('chatInput'); if (!input || !input.value.trim()) return;
+        const content = input.value.trim(); input.value = '';
+        await supabaseClient.from('messages').insert({ sender_id: currentUser.id, receiver_id: receiverId, item_id: itemId, content });
+        openChatRoom(receiverId, nickname, avatar, itemId);
+      });
+    }
+
+    function renderMultiImagePreviews() {
+      const grid = document.getElementById('multiImagePreviewGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      selectedPublishFiles.forEach((file, idx) => {
+        const item = document.createElement('div'); item.className = 'multi-preview-item';
+        const img = document.createElement('img'); img.src = URL.createObjectURL(file); item.appendChild(img);
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'preview-remove-btn'; rm.innerText = '×';
+        rm.onclick = () => { selectedPublishFiles.splice(idx, 1); renderMultiImagePreviews(); };
+        item.appendChild(rm); grid.appendChild(item);
+      });
+    }
+
+    safeBind('publishBtn', 'onclick', () => {
+      if (!requireVerified()) return;
+      editingItem = null;
+      document.getElementById('modalTitle').innerText = '发布信息';
+      document.getElementById('modalOverlay').style.display = 'flex';
+      publishForm.reset();
+      selectedPublishFiles = [];
+      renderMultiImagePreviews();
+      document.getElementById('videoPreviewContainer').style.display = 'none';
+      document.getElementById('itemType').value = currentTab === 'trade' ? 'trade' : 'lost';
+      document.getElementById('priceGroup').style.display = document.getElementById('itemType').value === 'trade' ? 'block' : 'none';
+    });
+
+    function openEditModal(item) {
+      editingItem = item;
+      document.getElementById('modalTitle').innerText = '编辑信息';
+      document.getElementById('modalOverlay').style.display = 'flex';
+      document.getElementById('itemName').value = item.item_name || '';
+      document.getElementById('itemDesc').value = item.description || '';
+      document.getElementById('itemLocation').value = item.location || '';
+      document.getElementById('itemCategory').value = item.category || '其他';
+      document.getElementById('itemType').value = item._table === 'second_hand' ? 'trade' : 'lost';
+      document.getElementById('priceGroup').style.display = item._table === 'second_hand' ? 'block' : 'none';
+      document.getElementById('itemPrice').value = item.price || '';
+      document.getElementById('itemAnonymous').checked = !!item.is_anonymous;
+      selectedPublishFiles = [];
+      renderMultiImagePreviews();
+      document.getElementById('videoPreviewContainer').style.display = 'none';
+    }
+
+    safeBind('closeModal', 'onclick', () => { document.getElementById('modalOverlay').style.display = 'none'; editingItem = null; });
+    safeBind('itemType', 'onchange', (e) => { document.getElementById('priceGroup').style.display = e.target.value === 'trade' ? 'block' : 'none'; });
+
+    safeBind('itemImageFile', 'onchange', (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        if (file.size > 10 * 1024 * 1024) { alert(`图片 ${file.name} 超过 10MB`); continue; }
+        if (selectedPublishFiles.length >= 9) { alert('最多选择 9 张图片'); break; }
+        selectedPublishFiles.push(file);
+      }
+      e.target.value = '';
+      renderMultiImagePreviews();
+    });
+
+    safeBind('itemVideoFile', 'onchange', (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      if (file.size > 50 * 1024 * 1024) { alert('不超过50MB'); e.target.value = ''; return; }
+      document.getElementById('videoPreview').src = URL.createObjectURL(file);
+      document.getElementById('videoPreviewContainer').style.display = 'inline-block';
+    });
+    safeBind('removeVideoBtn', 'onclick', () => { document.getElementById('itemVideoFile').value = ''; document.getElementById('videoPreviewContainer').style.display = 'none'; });
+
+    safeBind('publishForm', 'onsubmit', async (e) => {
+      e.preventDefault();
+      if (!requireVerified()) return;
+      const nameVal = document.getElementById('itemName').value.trim();
+      const descVal = document.getElementById('itemDesc').value.trim();
+      if (containsBannedWords(nameVal + descVal)) return alert('内容包含违规词，已被 AI/系统拦截');
+      const btn = document.getElementById('publishSubmitBtn'); btn.innerText = '处理中...'; btn.disabled = true;
+      try {
+        const type = document.getElementById('itemType').value;
+        const table = type === 'lost' ? 'lost_found' : 'second_hand';
+        const uploadedUrls = [];
+        let videoUrl = editingItem ? editingItem.video_url : null;
+        let videoCoverUrl = editingItem ? editingItem.video_cover_url : null;
+
+        for (let i = 0; i < selectedPublishFiles.length; i++) {
+          const compressed = await compressImage(selectedPublishFiles[i], 1200, 0.75);
+          const fileName = `${currentUser.id}-${Date.now()}-${i}.jpg`;
+          const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, compressed);
+          if (upErr) throw upErr;
+          uploadedUrls.push(supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl);
+        }
+
+        const vidFile = document.getElementById('itemVideoFile').files[0];
+        if (vidFile) {
+          const fileName = `video-${currentUser.id}-${Date.now()}.${vidFile.name.split('.').pop()}`;
+          const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, vidFile);
+          if (upErr) throw upErr;
+          videoUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
+          const coverFile = await captureVideoCover(vidFile);
+          if (coverFile) {
+            const coverName = `cover-${currentUser.id}-${Date.now()}.jpg`;
+            const { error: covErr } = await supabaseClient.storage.from('images').upload(coverName, coverFile);
+            if (!covErr) videoCoverUrl = supabaseClient.storage.from('images').getPublicUrl(coverName).data.publicUrl;
+          }
+        }
+
+        const isAnon = document.getElementById('itemAnonymous').checked;
+        const payload = {
+          user_id: currentUser.id,
+          item_name: nameVal,
+          description: descVal,
+          location: document.getElementById('itemLocation').value.trim(),
+          category: document.getElementById('itemCategory').value,
+          image_urls: uploadedUrls.length ? uploadedUrls : (editingItem ? editingItem.image_urls : []),
+          image_url: uploadedUrls[0] || (editingItem ? editingItem.image_url : "https://via.placeholder.com/300x160?text=无图"),
+          video_url: videoUrl,
+          video_cover_url: videoCoverUrl,
+          is_anonymous: isAnon,
+          user_nickname: userProfile ? userProfile.nickname : '',
+          user_avatar: userProfile ? userProfile.avatar_url : '',
+          status: type === 'trade' ? '在售' : '进行中'
+        };
+        if (type === 'trade') { payload.price = parseFloat(document.getElementById('itemPrice').value) || 0; }
+
+        if (editingItem) {
+          const oldTable = editingItem._table;
+          if (oldTable !== table) {
+            await supabaseClient.from(oldTable).delete().eq('id', editingItem.id);
+            const { error } = await supabaseClient.from(table).insert([payload]);
+            if (error) throw error;
+          } else {
+            const { error } = await supabaseClient.from(table).update(payload).eq('id', editingItem.id);
+            if (error) throw error;
+          }
+          alert('编辑成功');
+        } else {
+          const { error } = await supabaseClient.from(table).insert([payload]);
+          if (error) throw error;
+          alert('发布成功');
+        }
+        document.getElementById('modalOverlay').style.display = 'none'; editingItem = null; fetchData();
+      } catch (err) { alert(translateError(err.message)); }
+      finally { btn.innerText = '提交发布'; btn.disabled = false; }
+    });
+
+    async function loadAnonMessages(itemId, itemTable) {
+      const box = document.getElementById('anon-message-box');
+      if (!box) return;
+      box.style.display = 'block';
+      box.innerHTML = '<div class="anon-message-area"><div class="anon-message-title">💬 匿名留言（感兴趣的人可在这里留言）</div><div id="anon-msg-list" style="font-size:13px; color:#94a3b8;">加载中...</div><div class="anon-msg-input"><input type="text" id="anon-msg-input-field" placeholder="匿名留言..."><button onclick="submitAnonMessage(\'' + itemId + '\', \'' + itemTable + '\')">留言</button></div></div>';
+
+      const { data: msgs } = await supabaseClient.from('anonymous_messages').select('*').eq('item_id', itemId).eq('item_table', itemTable).order('created_at', { ascending: true });
+      const listEl = document.getElementById('anon-msg-list');
+      if (listEl) {
+        if (!msgs || msgs.length === 0) listEl.innerHTML = '暂无留言，快来抢沙发吧～';
+        else listEl.innerHTML = msgs.map(m => `<div class="anon-msg-item">匿名用户：${m.content}</div>`).join('');
+      }
+    }
+
+    window.submitAnonMessage = async function(itemId, itemTable) {
+      if (!currentUser) return alert('请先登录后留言');
+      const input = document.getElementById('anon-msg-input-field');
+      if (!input || !input.value.trim()) return;
+      const content = input.value.trim(); input.value = '';
+      if (containsBannedWords(content)) return alert('留言包含违规词');
+      const { error } = await supabaseClient.from('anonymous_messages').insert([{ item_id: itemId, item_table: itemTable, content }]);
+      if (error) alert(translateError(error.message)); else loadAnonMessages(itemId, itemTable);
+    };
+
+    let detailImageIndex = 0;
+    let detailImageUrls = [];
+
+    window.changeDetailImage = function(delta) {
+      if (!detailImageUrls || detailImageUrls.length <= 1) return;
+      detailImageIndex = (detailImageIndex + delta + detailImageUrls.length) % detailImageUrls.length;
+      const imgEl = document.getElementById('detailMainImage');
+      const counterEl = document.getElementById('detailImgCounter');
+      if (imgEl) imgEl.src = detailImageUrls[detailImageIndex];
+      if (counterEl) counterEl.innerText = `${detailImageIndex + 1} / ${detailImageUrls.length}`;
+    };
+
+    window.toggleItemStatus = async function(itemId, table, currentStatus) {
+      if (!currentUser) return alert('请先登录');
+      const nextStatus = table === 'second_hand' ? (currentStatus === '已售出' ? '在售' : '已售出') : (currentStatus === '已找回' ? '进行中' : '已找回');
+      const { error } = await supabaseClient.from(table).update({ status: nextStatus }).eq('id', itemId);
+      if (error) alert(translateError(error.message));
+      else { alert('状态已更新为：' + nextStatus); document.getElementById('detailModalOverlay').style.display = 'none'; fetchData(); }
+    };
+
+    async function openDetailModal(item, table) {
+      document.getElementById('detailTitle').innerText = item.item_name;
+      const isAnon = item.is_anonymous;
+      const prof = item._profile;
+      const displayName = isAnon ? '匿名用户' : (prof ? prof.nickname : (item.user_nickname || '同学'));
+      const displayAvatar = isAnon ? DEFAULT_AVATAR : (prof && prof.avatar_url ? prof.avatar_url : DEFAULT_AVATAR);
+      const imgs = getItemImages(item);
+      const showCover = imgs.length === 0 && item.video_cover_url ? item.video_cover_url : null;
+
+      detailImageUrls = imgs; detailImageIndex = 0;
+      imgs.forEach(url => { const im = new Image(); im.src = url; });
+
+      const fav = await isFavorited(item.id, table);
+      const favBtn = document.getElementById('detailFavBtn');
+      if (favBtn) {
+        favBtn.className = `detail-fav-btn ${fav ? 'active' : ''}`;
+        favBtn.innerText = fav ? '★ 已收藏' : '☆ 收藏';
+        favBtn.onclick = async () => {
+          await toggleFavorite(item.id, table);
+          document.getElementById('detailModalOverlay').style.display = 'none';
+        };
+      }
+
+      let imagesHtml = '';
+      if (imgs.length > 0) {
+        imagesHtml = `
+          <div class="detail-image-wrapper">
+            <img id="detailMainImage" src="${imgs[0]}" onclick="openLightbox(this.src)">
+            ${imgs.length > 1 ? `<button type="button" class="detail-arrow left" onclick="changeDetailImage(-1)">◀</button><button type="button" class="detail-arrow right" onclick="changeDetailImage(1)">▶</button><div class="detail-img-counter" id="detailImgCounter">1 / ${imgs.length}</div>` : ''}
+          </div>`;
+      }
+
+      const safetyBanner = table === 'second_hand'
+        ? `<div class="safety-banner">✅ 建议校内面交，当面验货，确认无误再付款；切勿提前转账、扫不明二维码。常见骗局：先定金后拉黑、货不对板、冒充客服。</div>`
+        : `<div class="safety-banner">✅ 认领请核对物品特征与身份，避免冒领；建议在食堂、图书馆、保卫处附近当面交接。</div>`;
+
+      const isOwner = currentUser && currentUser.id === item.user_id;
+      const status = item.status || (table === 'second_hand' ? '在售' : '进行中');
+      const statusBtn = isOwner ? `<button type="button" onclick="toggleItemStatus('${item.id}','${table}','${status}')" style="padding:6px 12px; border-radius:16px; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-size:12px;">标记为 ${table === 'second_hand' ? (status === '已售出' ? '在售' : '已售出') : (status === '已找回' ? '进行中' : '已找回')}</button>` : '';
+
+      document.getElementById('detail-content').innerHTML = `
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <img src="${displayAvatar}" class="avatar avatar-md" onclick="${isAnon ? '' : `viewUserProfile('${item.user_id}')`}">
+          <div><strong>${displayName} ${prof && prof.verified && !isAnon ? '✅' : ''}</strong><div style="font-size:12px; color:#94a3b8;">${new Date(item.created_at).toLocaleString('zh-CN')}</div></div>
+          <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+            <span class="card-status ${(status === '已售出' || status === '已找回' || status === '已认领') ? 'status-done' : 'status-active'}">${status}</span>
+            ${statusBtn}
+          </div>
+        </div>
+        ${safetyBanner}
+        <p style="margin-bottom:8px;"><strong>描述：</strong>${item.description || '无'}</p>
+        ${item.location ? `<p style="margin-bottom:8px;"><strong>地点：</strong>${item.location}</p>` : ''}
+        ${item.category ? `<p style="margin-bottom:8px;"><strong>分类：</strong>${item.category}</p>` : ''}
+        ${imagesHtml}
+        ${item.video_url ? `<video src="${item.video_url}" controls ${showCover ? `poster="${showCover}"` : ''} style="width:100%; border-radius:12px; margin-top:10px;"></video>` : ''}
+        <div style="margin-top:12px; display:flex; gap:8px;">
+          ${!isOwner ? `<button type="button" class="report-btn" style="border:1px solid #fde68a; background:#fffbeb; padding:6px 12px; border-radius:16px;" onclick="reportTarget('${item.id}','${table}')">举报该信息</button>` : ''}
+        </div>
+      `;
+      document.getElementById('detailModalOverlay').style.display = 'flex';
+
+      if (isAnon) await loadAnonMessages(item.id, table);
+      else { const box = document.getElementById('anon-message-box'); if (box) box.style.display = 'none'; }
+
+      if (currentUser && currentUser.id !== item.user_id) {
+        const isFriend = await checkIsFriend(item.user_id);
+        if (!isFriend) { document.getElementById('chat-area').style.display = 'none'; }
+        else {
+          document.getElementById('chat-area').style.display = 'block';
+          currentChatItemId = item.id; currentReceiverId = item.user_id;
+          const chatMessages = document.getElementById('chatMessages');
+          if (chatMessages) chatMessages.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">加载记录中...</div>';
+          const { data: sent } = await supabaseClient.from('messages').select('*').eq('sender_id', currentUser.id).eq('receiver_id', item.user_id).eq('item_id', item.id);
+          const { data: received } = await supabaseClient.from('messages').select('*').eq('sender_id', item.user_id).eq('receiver_id', currentUser.id).eq('item_id', item.id);
+          const msgs = [...(sent || []), ...(received || [])].sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+          if (chatMessages) {
+            chatMessages.innerHTML = msgs.length === 0 ? '<div style="text-align:center;color:#94a3b8;font-size:12px;">暂无记录</div>' : '';
+            msgs.forEach(msg => {
+              const div = document.createElement('div'); div.className = `chat-msg ${msg.sender_id === currentUser.id ? 'me' : 'other'}`;
+              if (msg.media_url) div.innerHTML = msg.media_type === 'video' ? `<video src="${msg.media_url}" class="chat-media" controls></video>` : `<img src="${msg.media_url}" class="chat-media" onclick="openLightbox('${msg.media_url}')">`;
+              else div.innerText = msg.content;
+              chatMessages.appendChild(div);
+            });
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          }
+        }
+      } else document.getElementById('chat-area').style.display = 'none';
+    }
+    safeBind('closeDetailModal', 'onclick', () => document.getElementById('detailModalOverlay').style.display = 'none');
+
+    const savedEmail = localStorage.getItem('campus_remember_email');
+    if (savedEmail) { const emailInput = document.getElementById('authEmail'); if (emailInput) emailInput.value = savedEmail; }
+
+    initUser();
+    if (bottomPublishBar) bottomPublishBar.style.display = 'block';
+  </script>
+</body>
+</html>
