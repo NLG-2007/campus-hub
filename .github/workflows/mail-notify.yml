@@ -20,13 +20,13 @@ jobs:
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: |
           python3 - <<'EOF'
-          import os, json, urllib.request, smtplib, ssl
+          import os, json, urllib.request, urllib.error, smtplib, ssl
           from email.mime.text import MIMEText
           from email.header import Header
 
           SUPABASE_URL = os.environ['SUPABASE_URL'].rstrip('/')
           SERVICE_KEY = os.environ['SUPABASE_SERVICE_ROLE_KEY']
-          SMTP_HOST = os.environ['SMTP_HOST']
+          SMTP_HOST = os.environ.get('SMTP_HOST', 'smtp.qq.com')
           SMTP_PORT = int(os.environ.get('SMTP_PORT', '465'))
           SMTP_USER = os.environ['SMTP_USER']
           SMTP_PASS = os.environ['SMTP_PASS']
@@ -35,17 +35,34 @@ jobs:
           headers = {
               'apikey': SERVICE_KEY,
               'Authorization': f'Bearer {SERVICE_KEY}',
-              'Content-Type': 'application/json'
+              'Content-Type': 'application/json',
+              'Prefer': 'return=representation'
           }
 
           def req(url, method='GET', data=None):
               body = json.dumps(data).encode() if data is not None else None
               r = urllib.request.Request(url, data=body, headers=headers, method=method)
-              with urllib.request.urlopen(r) as resp:
-                  return json.loads(resp.read().decode())
+              try:
+                  with urllib.request.urlopen(r) as resp:
+                      raw = resp.read().decode().strip()
+                      if not raw:
+                          return []
+                      try:
+                          return json.loads(raw)
+                      except Exception:
+                          print("⚠️ Non-JSON response from", url, raw[:200])
+                          return []
+              except urllib.error.HTTPError as e:
+                  err_body = e.read().decode()[:300]
+                  print(f"❌ HTTP {e.code} {url} -> {err_body}")
+                  return []
+              except Exception as e:
+                  print(f"❌ Request failed {url} -> {e}")
+                  return []
 
-          # 获取邮箱：从 auth.users 需要 service_role 的 admin API
           def get_email(user_id):
+              if not user_id:
+                  return None
               try:
                   r = urllib.request.Request(
                       f"{SUPABASE_URL}/auth/v1/admin/users/{user_id}",
@@ -54,64 +71,68 @@ jobs:
                   with urllib.request.urlopen(r) as resp:
                       u = json.loads(resp.read().decode())
                       return u.get('email')
-              except Exception:
+              except Exception as e:
+                  print(f"⚠️ get_email failed {user_id}: {e}")
                   return None
 
-          # 发邮件
           def send_mail(to_email, subject, content):
               if not to_email:
                   return
-              msg = MIMEText(content, 'plain', 'utf-8')
-              msg['Subject'] = Header(subject, 'utf-8')
-              msg['From'] = MAIL_FROM
-              msg['To'] = to_email
-              context = ssl.create_default_context()
-              with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context) as server:
-                  server.login(SMTP_USER, SMTP_PASS)
-                  server.sendmail(MAIL_FROM, [to_email], msg.as_string())
+              try:
+                  msg = MIMEText(content, 'plain', 'utf-8')
+                  msg['Subject'] = Header(subject, 'utf-8')
+                  msg['From'] = MAIL_FROM
+                  msg['To'] = to_email
+                  context = ssl.create_default_context()
+                  with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=15) as server:
+                      server.login(SMTP_USER, SMTP_PASS)
+                      server.sendmail(MAIL_FROM, [to_email], msg.as_string())
+                  print("✅ mail sent:", to_email)
+              except Exception as e:
+                  print(f"❌ send_mail failed {to_email}: {e}")
 
-          # 1. 私信提醒：未提醒且是接收方
+          # 1. 私信提醒
           msgs = req(f'{SUPABASE_URL}/rest/v1/messages?notified=eq.false&limit=50')
           for m in msgs:
-              to = get_email(m.get('receiver_id'))
-              if to:
-                  send_mail(to, '校园云平台：你有一条新私信', f"你收到一条新的站内私信，请登录网站查看。\n内容预览：{m.get('content','')[:50]}")
-              req(f"{SUPABASE_URL}/rest/v1/messages?id=eq.{m['id']}", 'PATCH', {'notified': True})
+              if isinstance(m, dict):
+                  to = get_email(m.get('receiver_id'))
+                  send_mail(to, '校园云平台：你有一条新私信', f"你收到新的站内私信，请登录网站查看。\n预览：{(m.get('content') or '')[:50]}")
+                  req(f"{SUPABASE_URL}/rest/v1/messages?id=eq.{m['id']}", 'PATCH', {'notified': True})
 
           # 2. 好友申请提醒
           frs = req(f'{SUPABASE_URL}/rest/v1/friendships?notified=eq.false&status=eq.pending&limit=50')
           for fr in frs:
-              to = get_email(fr.get('user2_id'))
-              if to:
+              if isinstance(fr, dict):
+                  to = get_email(fr.get('user2_id'))
                   send_mail(to, '校园云平台：你有一条新的好友申请', f"有人向你发送了好友申请，备注：{fr.get('apply_note','')}，请登录网站处理。")
-              req(f"{SUPABASE_URL}/rest/v1/friendships?id=eq.{fr['id']}", 'PATCH', {'notified': True})
+                  req(f"{SUPABASE_URL}/rest/v1/friendships?id=eq.{fr['id']}", 'PATCH', {'notified': True})
 
-          # 3. 收藏物品状态变化提醒（如果收藏表有 notified）
+          # 3. 收藏状态变化提醒
           favs = req(f'{SUPABASE_URL}/rest/v1/favorites?notified=eq.false&limit=50')
           for fav in favs:
-              table = fav.get('item_table')
-              item_id = fav.get('item_id')
-              if table in ('lost_found', 'second_hand') and item_id:
-                  items = req(f"{SUPABASE_URL}/rest/v1/{table}?id=eq.{item_id}&limit=1")
-                  if items:
-                      it = items[0]
-                      if it.get('status') in ('已售出','已找回','已认领'):
-                          to = get_email(fav.get('user_id'))
-                          if to:
+              if isinstance(fav, dict):
+                  table = fav.get('item_table')
+                  item_id = fav.get('item_id')
+                  if table in ('lost_found', 'second_hand') and item_id:
+                      items = req(f"{SUPABASE_URL}/rest/v1/{table}?id=eq.{item_id}&limit=1")
+                      if items and isinstance(items, list) and len(items) > 0:
+                          it = items[0]
+                          if it.get('status') in ('已售出', '已找回', '已认领'):
+                              to = get_email(fav.get('user_id'))
                               send_mail(to, '校园云平台：你收藏的物品状态更新', f"你收藏的《{it.get('item_name')}》状态已更新为：{it.get('status')}，请登录查看。")
-              req(f"{SUPABASE_URL}/rest/v1/favorites?id=eq.{fav['id']}", 'PATCH', {'notified': True})
+                  req(f"{SUPABASE_URL}/rest/v1/favorites?id=eq.{fav['id']}", 'PATCH', {'notified': True})
 
-          # 4. 闲聊/匿名留言评论提醒（按你的表名调整）
+          # 4. 闲聊评论提醒
           comments = req(f'{SUPABASE_URL}/rest/v1/gossip_comments?notified=eq.false&limit=50')
           for c in comments:
-              gid = c.get('gossip_id')
-              if gid:
-                  g = req(f"{SUPABASE_URL}/rest/v1/gossip?id=eq.{gid}&limit=1")
-                  if g:
-                      author_id = g[0].get('user_id')
-                      if author_id and author_id != c.get('user_id'):
-                          to = get_email(author_id)
-                          if to:
-                              send_mail(to, '校园云平台：你的发言有新评论', f"你的闲聊发言收到新评论：{c.get('content','')[:50]}，请登录查看。")
-              req(f"{SUPABASE_URL}/rest/v1/gossip_comments?id=eq.{c['id']}", 'PATCH', {'notified': True})
+              if isinstance(c, dict):
+                  gid = c.get('gossip_id')
+                  if gid:
+                      g = req(f"{SUPABASE_URL}/rest/v1/gossip?id=eq.{gid}&limit=1")
+                      if g and isinstance(g, list) and len(g) > 0:
+                          author_id = g[0].get('user_id')
+                          if author_id and author_id != c.get('user_id'):
+                              to = get_email(author_id)
+                              send_mail(to, '校园云平台：你的发言有新评论', f"你的发言收到新评论：{(c.get('content') or '')[:50]}，请登录查看。")
+                  req(f"{SUPABASE_URL}/rest/v1/gossip_comments?id=eq.{c['id']}", 'PATCH', {'notified': True})
           EOF
