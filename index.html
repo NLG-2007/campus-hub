@@ -968,7 +968,6 @@
         if (insErr) throw insErr;
 
         document.getElementById('verifyStatusBox').innerText = '⏳ 已提交，AI 正在自动审核...';
-        // 每10秒轮询一次
         if (verifyPollTimer) clearInterval(verifyPollTimer);
         verifyPollTimer = setInterval(loadVerifyStatus, 10000);
       } catch (err) {
@@ -1836,10 +1835,14 @@
 
     window.toggleItemStatus = async function(itemId, table, currentStatus) {
       if (!currentUser) return alert('请先登录');
-      const nextStatus = table === 'second_hand' ? (currentStatus === '已售出' ? '在售' : '已售出') : (currentStatus === '已找回' ? '进行中' : '已找回');
+      const nextStatus = table === 'second_hand'
+        ? (currentStatus === '已售出' ? '在售' : '已售出')
+        : (currentStatus === '已找回' ? '进行中' : '已找回');
       const { error } = await supabaseClient.from(table).update({ status: nextStatus }).eq('id', itemId);
-      if (error) alert(translateError(error.message));
-      else { alert('状态已更新为：' + nextStatus); document.getElementById('detailModalOverlay').style.display = 'none'; fetchData(); }
+      if (error) { alert(translateError(error.message)); return; }
+      alert('状态已更新为：' + nextStatus);
+      document.getElementById('detailModalOverlay').style.display = 'none';
+      await fetchData();
     };
 
     async function openDetailModal(item, table) {
