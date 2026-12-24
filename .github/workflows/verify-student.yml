@@ -2,7 +2,7 @@ name: AI Student Verification
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/1 * * * *'
   workflow_dispatch:
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
               with urllib.request.urlopen(r) as resp:
                   return json.loads(resp.read().decode())
 
-          pending = req(f'{SUPABASE_URL}/rest/v1/student_verifications?status=eq.pending&limit=5')
+          pending = req(f'{SUPABASE_URL}/rest/v1/student_verifications?status=eq.pending&limit=50')
 
           for rec in pending:
               try:
