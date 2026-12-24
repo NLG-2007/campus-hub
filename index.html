@@ -50,7 +50,7 @@
       display: flex; align-items: center; gap: 10px; padding: 12px 16px;
       border: none; background: transparent; border-radius: 12px;
       font-size: 15px; font-weight: 600; cursor: pointer; color: var(--text-muted);
-      transition: 0.2s; text-align: left;
+      transition: 0.2s; text-align: left; position: relative;
     }
     .nav-btn:hover { background: #f8fafc; color: var(--text-main); }
     .nav-btn.active { color: white; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
@@ -60,6 +60,12 @@
     .nav-btn.active#nav-friend { background: var(--friend-gradient); }
     .nav-btn.active#nav-chat { background: #0ea5e9; }
     .nav-btn.active#nav-mine { background: var(--primary-gradient); }
+    .nav-btn.active#nav-favorite { background: #f59e0b; }
+
+    .unread-dot {
+      background: #ef4444; color: white; font-size: 11px; font-weight: 700;
+      border-radius: 10px; padding: 1px 6px; margin-left: auto; min-width: 18px; text-align: center;
+    }
 
     .main-content {
       flex-grow: 1; margin-left: 260px; padding: 24px 32px 120px;
@@ -73,6 +79,16 @@
     .avatar-md { width: 40px; height: 40px; }
     .avatar-lg { width: 80px; height: 80px; border-width: 3px; }
 
+    /* 搜索与筛选 */
+    .top-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; align-items: center; }
+    .search-input-wrap { display: flex; background: white; border-radius: 30px; padding: 6px 16px; box-shadow: var(--card-shadow); flex-grow: 1; max-width: 420px; border: 1px solid #e2e8f0; }
+    .search-input-wrap input { border: none; outline: none; flex-grow: 1; font-size: 14px; background: transparent; padding: 6px 0; }
+    .search-input-wrap button { background: none; border: none; cursor: pointer; font-size: 18px; color: #8b5cf6; }
+    .filter-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid #e2e8f0; background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #64748b; }
+    .filter-btn.active { background: #8b5cf6; color: white; border-color: #8b5cf6; }
+    .price-filter { display: flex; gap: 8px; align-items: center; }
+    .price-filter input { width: 80px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; outline: none; }
+
     .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; width: 100%; }
     .card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); transition: 0.3s; cursor: pointer; border: 1px solid rgba(0,0,0,0.02); display: flex; flex-direction: column; position: relative; }
     .card:hover { transform: translateY(-6px); box-shadow: var(--card-hover-shadow); }
@@ -80,6 +96,7 @@
     .card-body { padding: 16px; flex-grow: 1; display: flex; flex-direction: column; }
     .card-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
+    .card-category { font-size: 12px; color: #8b5cf6; background: #f5f3ff; padding: 2px 8px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
     .batch-bar {
@@ -139,12 +156,10 @@
       display: flex; flex-direction: column; gap: 10px; z-index: 90;
     }
     .gossip-bottom-input textarea { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; resize: none; font-family: inherit; font-size: 14px; outline: none; background: #f8fafc; }
-    .gossip-bottom-input textarea:focus { border-color: #f43f5e; background: white; }
     .gossip-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
     .gossip-toolbar .send-gossip-btn { padding: 8px 20px; background: var(--gossip-gradient); color: white; border: none; border-radius: 16px; font-weight: 600; cursor: pointer; }
 
     .del-btn { background: none; border: none; color: #ef4444; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
-    .del-btn:hover { background: #fee2e2; }
     .preview-container { position: relative; display: inline-block; margin-top: 10px; max-width: 100%; }
     .preview-remove-btn { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: 2px solid white; border-radius: 50%; width: 26px; height: 26px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; }
 
@@ -198,6 +213,7 @@
     .chat-msg.other { align-self: flex-start; background: white; border: 1px solid #e2e8f0; }
     .chat-media { max-width: 100%; border-radius: 8px; margin-top: 4px; cursor: zoom-in; }
     .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
+    .safety-banner { background: #ecfdf5; color: #047857; font-size: 13px; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; border: 1px solid #a7f3d0; }
     #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
     .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
@@ -223,7 +239,6 @@
       cursor: pointer; display: flex; align-items: center; justify-content: center;
       z-index: 10;
     }
-    .detail-arrow:hover { background: rgba(0,0,0,0.75); }
     .detail-arrow.left { left: 10px; }
     .detail-arrow.right { right: 10px; }
     .detail-img-counter {
@@ -252,7 +267,6 @@
       cursor: pointer; font-size: 14px; line-height: 1; color: #64748b;
       display: flex; align-items: center; justify-content: center;
     }
-    .emoji-close-btn:hover { background: #fee2e2; color: #ef4444; }
     .emoji-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
     .emoji-grid span {
       font-size: 20px; cursor: pointer; text-align: center;
@@ -262,7 +276,6 @@
     }
     .emoji-grid span:hover { background: #f1f5f9; }
     .emoji-btn { background: none; border: none; font-size: 20px; cursor: pointer; padding: 4px 6px; border-radius: 8px; flex-shrink: 0; }
-    .emoji-btn:hover { background: #f1f5f9; }
 
     /* 匿名留言区域 */
     .anon-message-area {
@@ -274,6 +287,13 @@
     .anon-msg-input { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
     .anon-msg-input input { flex-grow: 1; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; outline: none; }
     .anon-msg-input button { padding: 8px 16px; background: #6366f1; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+    /* 骨架屏 */
+    .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; width: 100%; }
+    .skeleton-card { background: white; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); }
+    .skeleton-img { width: 100%; height: 180px; background: #e2e8f0; animation: pulse 1.5s infinite; }
+    .skeleton-line { height: 16px; background: #e2e8f0; margin: 12px 16px; border-radius: 4px; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
 
     @media (max-width: 768px) {
       .app-layout { flex-direction: column; }
@@ -293,14 +313,16 @@
         <button class="nav-btn active" id="nav-lost">🔍 失物招领</button>
         <button class="nav-btn" id="nav-trade">💸 二手交易</button>
         <button class="nav-btn" id="nav-gossip">💬 闲聊区</button>
+        <button class="nav-btn" id="nav-favorite">⭐ 我的收藏</button>
         <button class="nav-btn" id="nav-friend">🤝 好友</button>
-        <button class="nav-btn" id="nav-chat">✉️ 我的私信</button>
+        <button class="nav-btn" id="nav-chat">✉️ 我的私信 <span class="unread-dot" id="unreadDot" style="display:none;">0</span></button>
         <button class="nav-btn" id="nav-mine">📂 我的发布</button>
       </nav>
     </aside>
 
     <main class="main-content">
       <h2 class="page-title" id="page-title">🔍 失物招领</h2>
+      <div id="top-controls" class="top-controls"></div>
       <div id="data-container"></div>
       <div id="loading">⏳ 加载中...</div>
       <div id="empty-state">📭 这里空荡荡的～</div>
@@ -329,17 +351,28 @@
     </div>
   </div>
 
-  <!-- 发布信息弹窗 -->
+  <!-- 发布/编辑信息弹窗 -->
   <div class="modal-overlay" id="modalOverlay">
     <div class="modal">
       <button class="close-btn" id="closeModal">&times;</button>
-      <h2 style="text-align:center; margin-bottom:24px;">发布信息</h2>
+      <h2 id="modalTitle" style="text-align:center; margin-bottom:24px;">发布信息</h2>
       <form id="publishForm">
         <div class="form-group"><label>物品名称</label><input type="text" id="itemName" required placeholder="如：蓝牙耳机"></div>
-        <div class="form-group" id="priceGroup" style="display:none;"><label>价格 (元)</label><input type="number" id="itemPrice" placeholder="如：50"></div>
-        <div class="form-group"><label>发布类型</label>
+        <div class="form-group" id="typeGroup"><label>发布类型</label>
           <select id="itemType"><option value="lost">失物招领</option><option value="trade">二手交易</option></select>
         </div>
+        <div class="form-group"><label>分类</label>
+          <select id="itemCategory">
+            <option value="其他">其他</option>
+            <option value="教材">教材/书籍</option>
+            <option value="数码">数码电子</option>
+            <option value="生活用品">生活用品</option>
+            <option value="证件">证件/卡片</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+        <div class="form-group" id="priceGroup" style="display:none;"><label>价格 (元)</label><input type="number" id="itemPrice" placeholder="如：50"></div>
+        <div class="form-group"><label>地点/位置</label><input type="text" id="itemLocation" placeholder="如：图书馆三楼、南门"></div>
         <div class="form-group">
           <label>详细描述</label>
           <div style="position:relative;">
@@ -475,11 +508,16 @@
     let isLoginMode = true;
     let currentChatItemId = null;
     let currentReceiverId = null;
-    let chatSubscription = null;
     let currentEmojiTargetId = null;
     let isSelectMode = false;
     let selectedPublishFiles = [];
     let gossipMediaFiles = [];
+    let editingItem = null; // 编辑中的项
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let currentMinPrice = '';
+    let currentMaxPrice = '';
+    let unreadCount = 0;
 
     const BANNED_WORDS = ['管理员', '官方', '系统', '代写', '代考', '违禁品', '办证', '贷款'];
     const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cbd5e1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
@@ -492,9 +530,23 @@
     const bottomPublishBar = document.getElementById('bottom-publish-bar');
     const gossipFixedArea = document.getElementById('gossip-fixed-input-area');
     const pageTitle = document.getElementById('page-title');
+    const topControls = document.getElementById('top-controls');
 
     function safeBind(id, event, func) { const el = document.getElementById(id); if (el) el[event] = func; }
     function safeSetHTML(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+    // 骨架屏
+    function showSkeleton() {
+      dataContainer.innerHTML = `
+        <div class="skeleton-grid">
+          ${[1,2,3,4,5,6].map(() => `
+            <div class="skeleton-card">
+              <div class="skeleton-img"></div>
+              <div class="skeleton-line" style="width:70%;"></div>
+              <div class="skeleton-line" style="width:40%;"></div>
+            </div>`).join('')}
+        </div>`;
+    }
 
     window.openLightbox = function(url) {
       if (!url) return;
@@ -628,6 +680,26 @@
       return !!data;
     }
 
+    // 未读消息小红点：监听新消息
+    function setupUnreadListener() {
+      if (!currentUser) return;
+      supabaseClient.channel('unread-messages')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
+          const msg = payload.new;
+          if (msg && msg.receiver_id === currentUser.id && currentTab !== 'chat') {
+            unreadCount++;
+            updateUnreadDot();
+          }
+        }).subscribe();
+    }
+
+    function updateUnreadDot() {
+      const dot = document.getElementById('unreadDot');
+      if (!dot) return;
+      if (unreadCount > 0) { dot.style.display = 'inline-block'; dot.innerText = unreadCount > 99 ? '99+' : unreadCount; }
+      else dot.style.display = 'none';
+    }
+
     window.viewUserProfile = async function(userId) {
       if (!userId) return alert('无法获取该用户信息');
       if (userId === currentUser?.id) { document.getElementById('profileModalOverlay').style.display = 'flex'; return; }
@@ -645,10 +717,7 @@
       if (!currentUser) {
         actionBtn.innerText = '登录后加好友/发消息';
         actionBtn.style.background = '#0ea5e9';
-        actionBtn.onclick = () => {
-          document.getElementById('userProfileOverlay').style.display = 'none';
-          document.getElementById('authModalOverlay').style.display = 'flex';
-        };
+        actionBtn.onclick = () => { document.getElementById('userProfileOverlay').style.display = 'none'; document.getElementById('authModalOverlay').style.display = 'flex'; };
         return;
       }
 
@@ -667,16 +736,9 @@
         actionBtn.onclick = async () => {
           const note = prompt('请输入申请备注/来意：', '你好，我想加你为好友');
           if (note === null) return;
-          const { error: insErr } = await supabaseClient.from('friendships').insert([{
-            user1_id: currentUser.id, user2_id: p.id, status: 'pending', apply_note: note.trim()
-          }]);
-          if (insErr) {
-            if (insErr.message.toLowerCase().includes('duplicate')) alert('已发送过好友申请，请等待对方同意。');
-            else alert(translateError(insErr.message));
-          } else {
-            alert('好友申请已发送！');
-            document.getElementById('userProfileOverlay').style.display = 'none';
-          }
+          const { error: insErr } = await supabaseClient.from('friendships').insert([{ user1_id: currentUser.id, user2_id: p.id, status: 'pending', apply_note: note.trim() }]);
+          if (insErr) alert(insErr.message.toLowerCase().includes('duplicate') ? '已发送过好友申请，请等待对方同意。' : translateError(insErr.message));
+          else { alert('好友申请已发送！'); document.getElementById('userProfileOverlay').style.display = 'none'; }
         };
       }
     };
@@ -698,6 +760,7 @@
           document.getElementById('profileModalOverlay').style.display = 'flex';
           document.getElementById('nicknameInput').value = currentUser.email.split('@')[0];
         }
+        setupUnreadListener();
       }
       updateAuthUI();
       fetchData();
@@ -856,36 +919,73 @@
       location.reload();
     });
 
+    // ========== 顶部搜索/筛选 ==========
+    function renderTopControls() {
+      if (!topControls) return;
+      if (currentTab === 'lost' || currentTab === 'trade') {
+        const categories = currentTab === 'lost'
+          ? [{ v: 'all', t: '全部' }, { v: '丢失', t: '丢失' }, { v: '捡到', t: '捡到' }]
+          : [{ v: 'all', t: '全部' }, { v: '教材', t: '教材' }, { v: '数码', t: '数码' }, { v: '生活用品', t: '生活用品' }, { v: '其他', t: '其他' }];
+        topControls.innerHTML = `
+          <div class="search-input-wrap">
+            <input type="text" id="searchKeywordInput" placeholder="搜索物品名称/描述..." value="${currentSearch}">
+            <button type="button" id="searchKeywordBtn">🔍</button>
+          </div>
+          ${categories.map(c => `<button type="button" class="filter-btn ${currentFilter === c.v ? 'active' : ''}" data-filter="${c.v}">${c.t}</button>`).join('')}
+          ${currentTab === 'trade' ? `<div class="price-filter"><input type="number" id="minPriceInput" placeholder="最低价" value="${currentMinPrice}"><span>-</span><input type="number" id="maxPriceInput" placeholder="最高价" value="${currentMaxPrice}"></div>` : ''}
+        `;
+        safeBind('searchKeywordBtn', 'onclick', () => { currentSearch = document.getElementById('searchKeywordInput').value.trim(); fetchData(); });
+        topControls.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.onclick = () => { currentFilter = btn.dataset.filter; fetchData(); };
+        });
+        if (currentTab === 'trade') {
+          const minIn = document.getElementById('minPriceInput');
+          const maxIn = document.getElementById('maxPriceInput');
+          if (minIn) minIn.onchange = () => { currentMinPrice = minIn.value; fetchData(); };
+          if (maxIn) maxIn.onchange = () => { currentMaxPrice = maxIn.value; fetchData(); };
+        }
+      } else {
+        topControls.innerHTML = '';
+      }
+    }
+
     function switchTab(tab) {
       currentTab = tab;
       isSelectMode = false;
+      currentFilter = 'all';
+      currentSearch = '';
+      currentMinPrice = '';
+      currentMaxPrice = '';
+      if (tab === 'chat') { unreadCount = 0; updateUnreadDot(); }
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       const active = document.getElementById(`nav-${tab}`);
       if (active) active.classList.add('active');
-      const titles = { lost: '🔍 失物招领', trade: '💸 二手交易', gossip: '💬 闲聊区', friend: '🤝 好友', chat: '✉️ 我的私信', mine: '📂 我的发布' };
+      const titles = { lost: '🔍 失物招领', trade: '💸 二手交易', gossip: '💬 闲聊区', favorite: '⭐ 我的收藏', friend: '🤝 好友', chat: '✉️ 我的私信', mine: '📂 我的发布' };
       if (pageTitle) pageTitle.innerText = titles[tab] || '';
       if (bottomPublishBar) bottomPublishBar.style.display = (tab === 'lost' || tab === 'trade') ? 'block' : 'none';
       if (gossipFixedArea) {
         if (tab === 'gossip') gossipFixedArea.style.display = 'block';
         else { gossipFixedArea.style.display = 'none'; gossipFixedArea.innerHTML = ''; }
       }
+      renderTopControls();
       fetchData();
     }
-    ['lost', 'trade', 'gossip', 'friend', 'chat', 'mine'].forEach(tab => safeBind(`nav-${tab}`, 'onclick', () => switchTab(tab)));
+    ['lost', 'trade', 'gossip', 'favorite', 'friend', 'chat', 'mine'].forEach(tab => safeBind(`nav-${tab}`, 'onclick', () => switchTab(tab)));
 
+    // ========== 数据加载 ==========
     async function fetchData() {
-      if (!currentUser && ['mine', 'chat', 'friend'].includes(currentTab)) {
+      if (!currentUser && ['mine', 'chat', 'friend', 'favorite'].includes(currentTab)) {
         safeSetHTML('data-container', '');
         if (emptyState) { emptyState.style.display = 'block'; emptyState.innerText = '请先登录 🙋'; }
         return;
       }
-      if (loadingEl) loadingEl.style.display = 'block';
+      showSkeleton();
       if (emptyState) emptyState.style.display = 'none';
-      safeSetHTML('data-container', '');
       try {
         if (currentTab === 'gossip') await renderGossip();
         else if (currentTab === 'chat') await renderChatCenter();
         else if (currentTab === 'friend') await renderFriends();
+        else if (currentTab === 'favorite') await renderFavorites();
         else if (currentTab === 'mine') {
           const [res1, res2] = await Promise.all([
             supabaseClient.from('lost_found').select('*').eq('user_id', currentUser.id),
@@ -896,14 +996,28 @@
           renderCards();
         } else {
           const table = currentTab === 'lost' ? 'lost_found' : 'second_hand';
-          const { data, error } = await supabaseClient.from(table).select('*').order('created_at', { ascending: false });
+          let query = supabaseClient.from(table).select('*');
+          if (currentFilter !== 'all') {
+            if (currentTab === 'trade') query = query.eq('category', currentFilter);
+            else query = query.eq('type', currentFilter);
+          }
+          const { data, error } = await query.order('created_at', { ascending: false });
           if (error) throw error;
           allItems = data || [];
+          // 搜索过滤
+          if (currentSearch) {
+            const kw = currentSearch.toLowerCase();
+            allItems = allItems.filter(i => (i.item_name||'').toLowerCase().includes(kw) || (i.description||'').toLowerCase().includes(kw));
+          }
+          // 价格过滤
+          if (currentTab === 'trade') {
+            if (currentMinPrice !== '') allItems = allItems.filter(i => (parseFloat(i.price)||0) >= parseFloat(currentMinPrice));
+            if (currentMaxPrice !== '') allItems = allItems.filter(i => (parseFloat(i.price)||0) <= parseFloat(currentMaxPrice));
+          }
           await enrichItemsWithProfiles(allItems);
           renderCards();
         }
       } catch (err) { alert(translateError(err.message)); }
-      finally { if (loadingEl) loadingEl.style.display = 'none'; }
     }
 
     async function enrichItemsWithProfiles(items) {
@@ -920,6 +1034,44 @@
       if (Array.isArray(item.image_urls) && item.image_urls.length > 0) imgs = item.image_urls.filter(u => u);
       else if (item.image_url && !item.image_url.includes('placeholder')) imgs = [item.image_url];
       return imgs;
+    }
+
+    // ========== 收藏 ==========
+    async function isFavorited(itemId, table) {
+      if (!currentUser) return false;
+      const { data } = await supabaseClient.from('favorites').select('id').eq('user_id', currentUser.id).eq('item_id', itemId).eq('item_table', table).maybeSingle();
+      return !!data;
+    }
+
+    async function toggleFavorite(itemId, table) {
+      if (!currentUser) return alert('请先登录');
+      const fav = await isFavorited(itemId, table);
+      if (fav) {
+        await supabaseClient.from('favorites').delete().eq('user_id', currentUser.id).eq('item_id', itemId).eq('item_table', table);
+        alert('已取消收藏');
+      } else {
+        await supabaseClient.from('favorites').insert([{ user_id: currentUser.id, item_id: itemId, item_table: table }]);
+        alert('已收藏');
+      }
+      fetchData();
+    }
+
+    async function renderFavorites() {
+      safeSetHTML('data-container', '');
+      const { data: favs } = await supabaseClient.from('favorites').select('*').eq('user_id', currentUser.id);
+      if (!favs || favs.length === 0) {
+        if (emptyState) { emptyState.style.display = 'block'; emptyState.innerText = '还没有收藏任何信息～'; }
+        return;
+      }
+      const favLostIds = favs.filter(f => f.item_table === 'lost_found').map(f => f.item_id);
+      const favTradeIds = favs.filter(f => f.item_table === 'second_hand').map(f => f.item_id);
+      const [res1, res2] = await Promise.all([
+        favLostIds.length ? supabaseClient.from('lost_found').select('*').in('id', favLostIds) : Promise.resolve({ data: [] }),
+        favTradeIds.length ? supabaseClient.from('second_hand').select('*').in('id', favTradeIds) : Promise.resolve({ data: [] })
+      ]);
+      allItems = [...(res1.data||[]).map(d=>({...d,_table:'lost_found'})), ...(res2.data||[]).map(d=>({...d,_table:'second_hand'}))];
+      await enrichItemsWithProfiles(allItems);
+      renderCards();
     }
 
     function renderCards() {
@@ -940,17 +1092,9 @@
           ${isSelectMode ? `<label class="select-all-label"><input type="checkbox" id="selectAllMine"> 全选</label><button type="button" class="batch-del-btn" id="batchDeleteMineBtn">删除选中</button>` : ''}`;
         container.appendChild(batchBar);
 
-        safeBind('toggleSelectModeBtn', 'onclick', () => {
-          isSelectMode = !isSelectMode;
-          renderCards();
-        });
-
+        safeBind('toggleSelectModeBtn', 'onclick', () => { isSelectMode = !isSelectMode; renderCards(); });
         if (isSelectMode) {
-          safeBind('selectAllMine', 'onchange', (e) => {
-            const checked = e.target.checked;
-            document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = checked; });
-          });
-
+          safeBind('selectAllMine', 'onchange', (e) => { document.querySelectorAll('.card-select-checkbox').forEach(cb => { cb.checked = e.target.checked; }); });
           safeBind('batchDeleteMineBtn', 'onclick', async () => {
             const checkedBoxes = Array.from(document.querySelectorAll('.card-select-checkbox:checked'));
             if (checkedBoxes.length === 0) return alert('请先勾选要删除的信息');
@@ -959,20 +1103,11 @@
               const lostIds = [], tradeIds = [];
               checkedBoxes.forEach(cb => {
                 const [table, id] = cb.dataset.key.split(':');
-                if (table === 'lost_found') lostIds.push(id);
-                else if (table === 'second_hand') tradeIds.push(id);
+                if (table === 'lost_found') lostIds.push(id); else tradeIds.push(id);
               });
-              if (lostIds.length > 0) {
-                const { error } = await supabaseClient.from('lost_found').delete().in('id', lostIds);
-                if (error) throw error;
-              }
-              if (tradeIds.length > 0) {
-                const { error } = await supabaseClient.from('second_hand').delete().in('id', tradeIds);
-                if (error) throw error;
-              }
-              alert('删除成功');
-              isSelectMode = false;
-              fetchData();
+              if (lostIds.length) await supabaseClient.from('lost_found').delete().in('id', lostIds);
+              if (tradeIds.length) await supabaseClient.from('second_hand').delete().in('id', tradeIds);
+              alert('删除成功'); isSelectMode = false; fetchData();
             } catch (err) { alert(translateError(err.message)); }
           });
         }
@@ -993,9 +1128,7 @@
 
         if (currentTab === 'mine' && isSelectMode) {
           const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.className = 'card-select-checkbox';
-          cb.dataset.key = `${item._table}:${item.id}`;
+          cb.type = 'checkbox'; cb.className = 'card-select-checkbox'; cb.dataset.key = `${item._table}:${item.id}`;
           cb.onclick = (e) => e.stopPropagation();
           card.appendChild(cb);
         }
@@ -1003,13 +1136,22 @@
         card.innerHTML += `
           <img class="card-img" src="${coverUrl}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x160?text=封面加载失败'">
           <div class="card-body">
+            ${item.category ? `<span class="card-category">${item.category}</span>` : ''}
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
             <div class="card-seller" onclick="event.stopPropagation(); ${isAnon ? 'alert(\'该发布为匿名，无法查看主页\')' : `viewUserProfile('${item.user_id}')`}">
-              <img src="${displayAvatar}" class="avatar avatar-sm">
-              <span>${displayName}</span>
+              <img src="${displayAvatar}" class="avatar avatar-sm"><span>${displayName}</span>
             </div>
           </div>`;
+
+        if (currentTab === 'mine' && !isSelectMode) {
+          const editBtn = document.createElement('button');
+          editBtn.innerText = '编辑';
+          editBtn.className = 'del-btn';
+          editBtn.style.cssText = 'position:absolute; top:10px; right:10px; background:rgba(255,255,255,0.9); padding:4px 10px; border-radius:8px; z-index:5;';
+          editBtn.onclick = (e) => { e.stopPropagation(); openEditModal(item); };
+          card.appendChild(editBtn);
+        }
 
         card.onclick = (e) => {
           if (e.target && e.target.classList && e.target.classList.contains('card-select-checkbox')) return;
@@ -1020,34 +1162,18 @@
       container.appendChild(grid);
     }
 
-    // ========== 闲聊区（支持多图/多视频） ==========
+    // ========== 闲聊区 ==========
     function renderGossipMediaPreviews() {
       const grid = document.getElementById('gossipPreviewGrid');
       if (!grid) return;
       grid.innerHTML = '';
       gossipMediaFiles.forEach((item, idx) => {
-        const div = document.createElement('div');
-        div.className = 'multi-preview-item';
-        if (item.type === 'video') {
-          const v = document.createElement('video');
-          v.src = URL.createObjectURL(item.file);
-          v.muted = true;
-          div.appendChild(v);
-        } else {
-          const img = document.createElement('img');
-          img.src = URL.createObjectURL(item.file);
-          div.appendChild(img);
-        }
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.className = 'preview-remove-btn';
-        rm.innerText = '×';
-        rm.onclick = () => {
-          gossipMediaFiles.splice(idx, 1);
-          renderGossipMediaPreviews();
-        };
-        div.appendChild(rm);
-        grid.appendChild(div);
+        const div = document.createElement('div'); div.className = 'multi-preview-item';
+        if (item.type === 'video') { const v = document.createElement('video'); v.src = URL.createObjectURL(item.file); v.muted = true; div.appendChild(v); }
+        else { const img = document.createElement('img'); img.src = URL.createObjectURL(item.file); div.appendChild(img); }
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'preview-remove-btn'; rm.innerText = '×';
+        rm.onclick = () => { gossipMediaFiles.splice(idx, 1); renderGossipMediaPreviews(); };
+        div.appendChild(rm); grid.appendChild(div);
       });
     }
 
@@ -1056,7 +1182,7 @@
       if (Array.isArray(msg.media_urls) && msg.media_urls.length > 0) {
         list = msg.media_urls.map(u => typeof u === 'string' ? { url: u, type: u.match(/\.(mp4|webm|mov)$/i) ? 'video' : 'image' } : u).filter(x => x && x.url);
       } else if (msg.media_url) {
-        list = [{ url: msg.media_url, type: msg.media_type || (msg.media_url.match(/\.(mp4|webm|mov)$/i) ? 'video' : 'image') }];
+        list = [{ url: msg.media_url, type: msg.media_type || 'image' }];
       }
       return list;
     }
@@ -1082,12 +1208,9 @@
         gossipFixedArea.style.display = 'block';
       }
 
-      gossipMediaFiles = [];
-      renderGossipMediaPreviews();
-
+      gossipMediaFiles = []; renderGossipMediaPreviews();
       safeBind('gossipMediaFile', 'onchange', (e) => {
         const files = Array.from(e.target.files || []);
-        if (!files.length) return;
         for (const file of files) {
           if (file.size > 50 * 1024 * 1024) { alert(`文件 ${file.name} 超过 50MB`); continue; }
           if (gossipMediaFiles.length >= 9) { alert('最多上传 9 个文件'); break; }
@@ -1116,10 +1239,7 @@
         const gossipIds = gossips.map(g => g.id);
         const { data: allComments } = await supabaseClient.from('gossip_comments').select('*').in('gossip_id', gossipIds).order('created_at', { ascending: true });
         const commentMap = new Map();
-        (allComments || []).forEach(c => {
-          if (!commentMap.has(c.gossip_id)) commentMap.set(c.gossip_id, []);
-          commentMap.get(c.gossip_id).push(c);
-        });
+        (allComments || []).forEach(c => { if (!commentMap.has(c.gossip_id)) commentMap.set(c.gossip_id, []); commentMap.get(c.gossip_id).push(c); });
 
         for (const msg of gossips) {
           const item = document.createElement('div');
@@ -1135,10 +1255,7 @@
             return `
               <div class="comment-item">
                 <img src="${cAvatar}" class="avatar avatar-sm" onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">
-                <div class="comment-content-box">
-                  <strong onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">${cName}</strong>
-                  ${c.content}
-                </div>
+                <div class="comment-content-box"><strong onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">${cName}</strong>${c.content}</div>
                 ${currentUser && c.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteComment('${c.id}')">删除</button>` : ''}
               </div>`;
           }).join('');
@@ -1187,20 +1304,13 @@
             const fileName = `gossip-${currentUser.id}-${Date.now()}-${i}.${fileExt}`;
             const { error: upErr } = await supabaseClient.storage.from('images').upload(fileName, fileToUpload);
             if (upErr) throw upErr;
-            const publicUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
-            uploadedMediaList.push({ url: publicUrl, type: m.type });
+            uploadedMediaList.push({ url: supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl, type: m.type });
           }
-
           const first = uploadedMediaList[0] || null;
           const { error } = await supabaseClient.from('gossip').insert([{
-            user_id: currentUser.id,
-            user_nickname: userProfile.nickname,
-            user_avatar: userProfile.avatar_url,
-            content,
-            media_url: first ? first.url : null,
-            media_type: first ? first.type : null,
-            media_urls: uploadedMediaList,
-            is_anonymous: isAnon
+            user_id: currentUser.id, user_nickname: userProfile.nickname, user_avatar: userProfile.avatar_url,
+            content, media_url: first ? first.url : null, media_type: first ? first.type : null,
+            media_urls: uploadedMediaList, is_anonymous: isAnon
           }]);
           if (error) throw error;
           gossipMediaFiles = [];
@@ -1209,29 +1319,16 @@
       });
     }
 
-    window.deleteGossip = async (id) => {
-      if (!confirm('确定删除这条发言吗？')) return;
-      await supabaseClient.from('gossip').delete().eq('id', id);
-      fetchData();
-    };
-    window.deleteComment = async (id) => {
-      if (!confirm('确定删除这条评论吗？')) return;
-      await supabaseClient.from('gossip_comments').delete().eq('id', id);
-      fetchData();
-    };
+    window.deleteGossip = async (id) => { if (!confirm('确定删除这条发言吗？')) return; await supabaseClient.from('gossip').delete().eq('id', id); fetchData(); };
+    window.deleteComment = async (id) => { if (!confirm('确定删除这条评论吗？')) return; await supabaseClient.from('gossip_comments').delete().eq('id', id); fetchData(); };
     window.submitComment = async (gossipId) => {
       if (!currentUser || !userProfile) return alert('请先登录并设置昵称');
       const input = document.getElementById(`comment-input-${gossipId}`);
       if (!input || !input.value.trim()) return;
       const anonBox = document.getElementById(`comment-anon-${gossipId}`);
-      const isAnon = anonBox ? anonBox.checked : false;
       const { error } = await supabaseClient.from('gossip_comments').insert([{
-        gossip_id: gossipId,
-        user_id: currentUser.id,
-        user_nickname: userProfile.nickname,
-        user_avatar: userProfile.avatar_url,
-        content: input.value.trim(),
-        is_anonymous: isAnon
+        gossip_id: gossipId, user_id: currentUser.id, user_nickname: userProfile.nickname,
+        user_avatar: userProfile.avatar_url, content: input.value.trim(), is_anonymous: anonBox ? anonBox.checked : false
       }]);
       if (error) alert(translateError(error.message)); else fetchData();
     };
@@ -1262,12 +1359,7 @@
         profiles.forEach((p, index) => {
           const avatar = p.avatar_url || DEFAULT_AVATAR;
           const div = document.createElement('div'); div.className = 'friend-card';
-          div.innerHTML = `
-            <div class="friend-info">
-              <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
-              <div class="friend-details"><span class="friend-name">${p.nickname}</span><span class="friend-id">ID: ${p.id}</span></div>
-            </div>
-            <button class="add-friend-btn" id="add-btn-${index}">申请添加</button>`;
+          div.innerHTML = `<div class="friend-info"><img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name">${p.nickname}</span><span class="friend-id">ID: ${p.id}</span></div></div><button class="add-friend-btn" id="add-btn-${index}">申请添加</button>`;
           area.appendChild(div);
           safeBind(`add-btn-${index}`, 'onclick', async () => {
             const note = prompt('请输入申请备注/来意：', '你好，我想加你为好友');
@@ -1288,15 +1380,7 @@
           requests.forEach(req => {
             const p = profs?.find(pr => pr.id === req.user1_id); if (!p) return;
             const div = document.createElement('div'); div.className = 'friend-card';
-            div.innerHTML = `
-              <div class="friend-info">
-                <img src="${p.avatar_url || DEFAULT_AVATAR}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
-                <div class="friend-details">
-                  <span class="friend-name">${p.nickname}</span>
-                  <span class="friend-id" style="color:#0ea5e9;">备注：${req.apply_note || '无'}</span>
-                </div>
-              </div>
-              <button class="add-friend-btn" id="acc-${req.id}">同意</button>`;
+            div.innerHTML = `<div class="friend-info"><img src="${p.avatar_url || DEFAULT_AVATAR}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name">${p.nickname}</span><span class="friend-id" style="color:#0ea5e9;">备注：${req.apply_note || '无'}</span></div></div><button class="add-friend-btn" id="acc-${req.id}">同意</button>`;
             reqList.appendChild(div);
             safeBind(`acc-${req.id}`, 'onclick', async () => {
               const { error } = await supabaseClient.from('friendships').update({ status: 'accepted' }).eq('id', req.id);
@@ -1319,35 +1403,16 @@
             const record = friendships.find(f => f.user1_id === p.id || f.user2_id === p.id);
             const remark = record && record.friend_remark ? record.friend_remark : null;
             const showName = remark ? `${remark} (${p.nickname})` : p.nickname;
-
             const div = document.createElement('div'); div.className = 'friend-card';
-            div.innerHTML = `
-              <div class="friend-info">
-                <img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')">
-                <div class="friend-details">
-                  <span class="friend-name" onclick="viewUserProfile('${p.id}')">${showName}</span>
-                  <span class="friend-id">ID: ${p.id.slice(0,8)}...</span>
-                </div>
-              </div>
-              <div style="display:flex; gap:8px;">
-                <button class="add-friend-btn remark-btn" id="remark-btn-${index}">改备注</button>
-                <button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button>
-                <button class="add-friend-btn danger" id="del-btn-${index}">删除</button>
-              </div>`;
+            div.innerHTML = `<div class="friend-info"><img src="${avatar}" class="avatar avatar-md" onclick="viewUserProfile('${p.id}')"><div class="friend-details"><span class="friend-name" onclick="viewUserProfile('${p.id}')">${showName}</span><span class="friend-id">ID: ${p.id.slice(0,8)}...</span></div></div><div style="display:flex; gap:8px;"><button class="add-friend-btn remark-btn" id="remark-btn-${index}">改备注</button><button class="add-friend-btn" id="chat-btn-${index}" style="background:#0ea5e9; color:white;">发消息</button><button class="add-friend-btn danger" id="del-btn-${index}">删除</button></div>`;
             list.appendChild(div);
-
             safeBind(`remark-btn-${index}`, 'onclick', async () => {
               const newRemark = prompt('输入给 TA 的备注名（留空取消）：', remark || '');
               if (newRemark === null) return;
               const { error } = await supabaseClient.from('friendships').update({ friend_remark: newRemark.trim() || null }).eq('id', record.id);
               if (error) alert(translateError(error.message)); else { alert('备注已更新'); renderFriends(); }
             });
-
-            safeBind(`chat-btn-${index}`, 'onclick', () => {
-              switchTab('chat');
-              setTimeout(() => openChatRoom(p.id, showName, avatar, 'friend_chat'), 200);
-            });
-
+            safeBind(`chat-btn-${index}`, 'onclick', () => { switchTab('chat'); setTimeout(() => openChatRoom(p.id, showName, avatar, 'friend_chat'), 200); });
             safeBind(`del-btn-${index}`, 'onclick', async () => {
               if (!confirm(`确定删除好友 ${showName} 吗？`)) return;
               await supabaseClient.from('friendships').delete().eq('id', record.id);
@@ -1443,32 +1508,24 @@
       });
     }
 
-    // ========== 发布物品 ==========
+    // ========== 发布/编辑物品 ==========
     function renderMultiImagePreviews() {
       const grid = document.getElementById('multiImagePreviewGrid');
       if (!grid) return;
       grid.innerHTML = '';
       selectedPublishFiles.forEach((file, idx) => {
-        const item = document.createElement('div');
-        item.className = 'multi-preview-item';
-        const img = document.createElement('img');
-        img.src = URL.createObjectURL(file);
-        item.appendChild(img);
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.className = 'preview-remove-btn';
-        rm.innerText = '×';
-        rm.onclick = () => {
-          selectedPublishFiles.splice(idx, 1);
-          renderMultiImagePreviews();
-        };
-        item.appendChild(rm);
-        grid.appendChild(item);
+        const item = document.createElement('div'); item.className = 'multi-preview-item';
+        const img = document.createElement('img'); img.src = URL.createObjectURL(file); item.appendChild(img);
+        const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'preview-remove-btn'; rm.innerText = '×';
+        rm.onclick = () => { selectedPublishFiles.splice(idx, 1); renderMultiImagePreviews(); };
+        item.appendChild(rm); grid.appendChild(item);
       });
     }
 
     safeBind('publishBtn', 'onclick', () => {
       if (!currentUser) return alert('请先登录');
+      editingItem = null;
+      document.getElementById('modalTitle').innerText = '发布信息';
       document.getElementById('modalOverlay').style.display = 'flex';
       publishForm.reset();
       selectedPublishFiles = [];
@@ -1477,12 +1534,29 @@
       document.getElementById('itemType').value = currentTab === 'trade' ? 'trade' : 'lost';
       document.getElementById('priceGroup').style.display = document.getElementById('itemType').value === 'trade' ? 'block' : 'none';
     });
-    safeBind('closeModal', 'onclick', () => document.getElementById('modalOverlay').style.display = 'none');
+
+    function openEditModal(item) {
+      editingItem = item;
+      document.getElementById('modalTitle').innerText = '编辑信息';
+      document.getElementById('modalOverlay').style.display = 'flex';
+      document.getElementById('itemName').value = item.item_name || '';
+      document.getElementById('itemDesc').value = item.description || '';
+      document.getElementById('itemLocation').value = item.location || '';
+      document.getElementById('itemCategory').value = item.category || '其他';
+      document.getElementById('itemType').value = item._table === 'second_hand' ? 'trade' : 'lost';
+      document.getElementById('priceGroup').style.display = item._table === 'second_hand' ? 'block' : 'none';
+      document.getElementById('itemPrice').value = item.price || '';
+      document.getElementById('itemAnonymous').checked = !!item.is_anonymous;
+      selectedPublishFiles = [];
+      renderMultiImagePreviews();
+      document.getElementById('videoPreviewContainer').style.display = 'none';
+    }
+
+    safeBind('closeModal', 'onclick', () => { document.getElementById('modalOverlay').style.display = 'none'; editingItem = null; });
     safeBind('itemType', 'onchange', (e) => { document.getElementById('priceGroup').style.display = e.target.value === 'trade' ? 'block' : 'none'; });
 
     safeBind('itemImageFile', 'onchange', (e) => {
       const files = Array.from(e.target.files || []);
-      if (files.length === 0) return;
       for (const file of files) {
         if (file.size > 10 * 1024 * 1024) { alert(`图片 ${file.name} 超过 10MB`); continue; }
         if (selectedPublishFiles.length >= 9) { alert('最多选择 9 张图片'); break; }
@@ -1502,12 +1576,13 @@
 
     safeBind('publishForm', 'onsubmit', async (e) => {
       e.preventDefault();
-      const btn = document.getElementById('publishSubmitBtn'); btn.innerText = '发布中...'; btn.disabled = true;
+      const btn = document.getElementById('publishSubmitBtn'); btn.innerText = '处理中...'; btn.disabled = true;
       try {
         const type = document.getElementById('itemType').value;
         const table = type === 'lost' ? 'lost_found' : 'second_hand';
         const uploadedUrls = [];
-        let videoUrl = null, videoCoverUrl = null;
+        let videoUrl = editingItem ? editingItem.video_url : null;
+        let videoCoverUrl = editingItem ? editingItem.video_cover_url : null;
 
         for (let i = 0; i < selectedPublishFiles.length; i++) {
           const compressed = await compressImage(selectedPublishFiles[i], 1200, 0.75);
@@ -1536,18 +1611,35 @@
           user_id: currentUser.id,
           item_name: document.getElementById('itemName').value.trim(),
           description: document.getElementById('itemDesc').value.trim(),
-          image_url: uploadedUrls[0] || "https://via.placeholder.com/300x160?text=无图",
-          image_urls: uploadedUrls,
+          location: document.getElementById('itemLocation').value.trim(),
+          category: document.getElementById('itemCategory').value,
+          image_urls: uploadedUrls.length ? uploadedUrls : (editingItem ? editingItem.image_urls : []),
+          image_url: uploadedUrls[0] || (editingItem ? editingItem.image_url : "https://via.placeholder.com/300x160?text=无图"),
           video_url: videoUrl,
           video_cover_url: videoCoverUrl,
           is_anonymous: isAnon,
           user_nickname: userProfile ? userProfile.nickname : '',
           user_avatar: userProfile ? userProfile.avatar_url : ''
         };
-        if (type === 'trade') { payload.price = parseFloat(document.getElementById('itemPrice').value) || 0; payload.category = '其他'; }
-        const { error } = await supabaseClient.from(table).insert([payload]);
-        if (error) throw error;
-        alert('发布成功'); document.getElementById('modalOverlay').style.display = 'none'; fetchData();
+        if (type === 'trade') { payload.price = parseFloat(document.getElementById('itemPrice').value) || 0; }
+
+        if (editingItem) {
+          const oldTable = editingItem._table;
+          if (oldTable !== table) {
+            await supabaseClient.from(oldTable).delete().eq('id', editingItem.id);
+            const { error } = await supabaseClient.from(table).insert([payload]);
+            if (error) throw error;
+          } else {
+            const { error } = await supabaseClient.from(table).update(payload).eq('id', editingItem.id);
+            if (error) throw error;
+          }
+          alert('编辑成功');
+        } else {
+          const { error } = await supabaseClient.from(table).insert([payload]);
+          if (error) throw error;
+          alert('发布成功');
+        }
+        document.getElementById('modalOverlay').style.display = 'none'; editingItem = null; fetchData();
       } catch (err) { alert(translateError(err.message)); }
       finally { btn.innerText = '提交发布'; btn.disabled = false; }
     });
@@ -1574,14 +1666,12 @@
       const content = input.value.trim();
       input.value = '';
       const { error } = await supabaseClient.from('anonymous_messages').insert([{ item_id: itemId, item_table: itemTable, content }]);
-      if (error) alert(translateError(error.message));
-      else loadAnonMessages(itemId, itemTable);
+      if (error) alert(translateError(error.message)); else loadAnonMessages(itemId, itemTable);
     };
 
-    // ========== 详情弹窗（多图预加载，极速切换） ==========
+    // ========== 详情弹窗（含收藏 + 交易安全提示） ==========
     let detailImageIndex = 0;
     let detailImageUrls = [];
-    let preloadedImages = [];
 
     window.changeDetailImage = function(delta) {
       if (!detailImageUrls || detailImageUrls.length <= 1) return;
@@ -1601,41 +1691,49 @@
       const imgs = getItemImages(item);
       const showCover = imgs.length === 0 && item.video_cover_url ? item.video_cover_url : null;
 
-      detailImageUrls = imgs;
-      detailImageIndex = 0;
+      detailImageUrls = imgs; detailImageIndex = 0;
+      imgs.forEach(url => { const im = new Image(); im.src = url; });
 
-      preloadedImages = imgs.map(url => { const im = new Image(); im.src = url; return im; });
+      const fav = await isFavorited(item.id, table);
 
       let imagesHtml = '';
       if (imgs.length > 0) {
         imagesHtml = `
           <div class="detail-image-wrapper">
             <img id="detailMainImage" src="${imgs[0]}" onclick="openLightbox(this.src)">
-            ${imgs.length > 1 ? `
-              <button type="button" class="detail-arrow left" onclick="changeDetailImage(-1)">◀</button>
-              <button type="button" class="detail-arrow right" onclick="changeDetailImage(1)">▶</button>
-              <div class="detail-img-counter" id="detailImgCounter">1 / ${imgs.length}</div>
-            ` : ''}
+            ${imgs.length > 1 ? `<button type="button" class="detail-arrow left" onclick="changeDetailImage(-1)">◀</button><button type="button" class="detail-arrow right" onclick="changeDetailImage(1)">▶</button><div class="detail-img-counter" id="detailImgCounter">1 / ${imgs.length}</div>` : ''}
           </div>`;
       }
+
+      const safetyBanner = table === 'second_hand'
+        ? `<div class="safety-banner">✅ 建议校内面交，当面验货，确认无误再付款；切勿提前转账。</div>`
+        : '';
 
       document.getElementById('detail-content').innerHTML = `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
           <img src="${displayAvatar}" class="avatar avatar-md" onclick="${isAnon ? '' : `viewUserProfile('${item.user_id}')`}">
           <div><strong>${displayName}</strong><div style="font-size:12px; color:#94a3b8;">${new Date(item.created_at).toLocaleString('zh-CN')}</div></div>
         </div>
-        <p style="margin-bottom:10px;"><strong>描述：</strong>${item.description || '无'}</p>
+        ${safetyBanner}
+        <p style="margin-bottom:8px;"><strong>描述：</strong>${item.description || '无'}</p>
+        ${item.location ? `<p style="margin-bottom:8px;"><strong>地点：</strong>${item.location}</p>` : ''}
+        ${item.category ? `<p style="margin-bottom:8px;"><strong>分类：</strong>${item.category}</p>` : ''}
         ${imagesHtml}
         ${item.video_url ? `<video src="${item.video_url}" controls ${showCover ? `poster="${showCover}"` : ''} style="width:100%; border-radius:12px; margin-top:10px;"></video>` : ''}
-      `;
+        <div style="margin-top:14px; display:flex; gap:10px; justify-content:center;">
+          <button type="button" id="favToggleBtn" style="padding:8px 16px; border-radius:20px; border:1px solid #f59e0b; background:white; color:#f59e0b; cursor:pointer; font-weight:600;">
+            ${fav ? '★ 已收藏' : '☆ 收藏'}
+          </button>
+        </div>`;
       document.getElementById('detailModalOverlay').style.display = 'flex';
 
-      if (isAnon) {
-        await loadAnonMessages(item.id, table);
-      } else {
-        const box = document.getElementById('anon-message-box');
-        if (box) box.style.display = 'none';
-      }
+      safeBind('favToggleBtn', 'onclick', async () => {
+        await toggleFavorite(item.id, table);
+        document.getElementById('detailModalOverlay').style.display = 'none';
+      });
+
+      if (isAnon) await loadAnonMessages(item.id, table);
+      else { const box = document.getElementById('anon-message-box'); if (box) box.style.display = 'none'; }
 
       if (currentUser && currentUser.id !== item.user_id) {
         const isFriend = await checkIsFriend(item.user_id);
@@ -1664,10 +1762,7 @@
     safeBind('closeDetailModal', 'onclick', () => document.getElementById('detailModalOverlay').style.display = 'none');
 
     const savedEmail = localStorage.getItem('campus_remember_email');
-    if (savedEmail) {
-      const emailInput = document.getElementById('authEmail');
-      if (emailInput) emailInput.value = savedEmail;
-    }
+    if (savedEmail) { const emailInput = document.getElementById('authEmail'); if (emailInput) emailInput.value = savedEmail; }
 
     initUser();
     if (bottomPublishBar) bottomPublishBar.style.display = 'block';
