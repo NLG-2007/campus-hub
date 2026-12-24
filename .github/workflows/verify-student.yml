@@ -1,0 +1,88 @@
+name: AI Student Verification
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pending verifications and call AI
+        env:
+          ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import os, json, urllib.request, base64
+
+          SUPABASE_URL = os.environ['SUPABASE_URL'].rstrip('/')
+          SERVICE_KEY = os.environ['SUPABASE_SERVICE_ROLE_KEY']
+          ZHIPU_KEY = os.environ['ZHIPU_API_KEY']
+
+          def req(url, method='GET', data=None):
+              headers = {
+                  'apikey': SERVICE_KEY,
+                  'Authorization': f'Bearer {SERVICE_KEY}',
+                  'Content-Type': 'application/json'
+              }
+              body = json.dumps(data).encode() if data is not None else None
+              r = urllib.request.Request(url, data=body, headers=headers, method=method)
+              with urllib.request.urlopen(r) as resp:
+                  return json.loads(resp.read().decode())
+
+          pending = req(f'{SUPABASE_URL}/rest/v1/student_verifications?status=eq.pending&limit=5')
+
+          for rec in pending:
+              try:
+                  img_bytes = urllib.request.urlopen(rec['image_url']).read()
+                  b64 = base64.b64encode(img_bytes).decode()
+
+                  payload = {
+                      "model": "glm-4v-flash",
+                      "messages": [{
+                          "role": "user",
+                          "content": [
+                              {"type": "text", "text": "请识别这张学生证/校园卡上的姓名和学号，只返回JSON：{\"name\":\"...\",\"student_id\":\"...\"}，看不清字段用空字符串。"},
+                              {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
+                          ]
+                      }]
+                  }
+                  req_ai = urllib.request.Request(
+                      "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+                      data=json.dumps(payload).encode(),
+                      headers={'Authorization': f'Bearer {ZHIPU_KEY}', 'Content-Type': 'application/json'},
+                      method='POST'
+                  )
+                  ai_resp = json.loads(urllib.request.urlopen(req_ai).read().decode())
+                  content = ai_resp['choices'][0]['message']['content']
+                  start = content.find('{')
+                  end = content.rfind('}')
+                  parsed = json.loads(content[start:end+1]) if start != -1 and end != -1 else {}
+                  ai_name = (parsed.get('name') or '').strip()
+                  ai_sid = (parsed.get('student_id') or '').strip()
+              except Exception as e:
+                  ai_name = ''
+                  ai_sid = ''
+                  content = str(e)
+
+              matched = (
+                  ai_sid == rec['student_id'].strip() and
+                  ai_name and
+                  (ai_name in rec['real_name'] or rec['real_name'] in ai_name)
+              )
+              status = 'approved' if matched else 'rejected'
+              reason = '' if matched else f'AI识别结果：姓名={ai_name}, 学号={ai_sid}，与提交不一致'
+
+              req(f"{SUPABASE_URL}/rest/v1/student_verifications?id=eq.{rec['id']}", 'PATCH', {
+                  'status': status,
+                  'reason': reason
+              })
+              req(f"{SUPABASE_URL}/rest/v1/user_profiles?id=eq.{rec['user_id']}", 'PATCH', {
+                  'verified': matched,
+                  'verify_status': status,
+                  'verify_reason': reason
+              })
+          EOF
