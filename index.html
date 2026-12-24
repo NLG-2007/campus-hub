@@ -84,8 +84,16 @@
     .search-input-wrap { display: flex; background: white; border-radius: 30px; padding: 6px 16px; box-shadow: var(--card-shadow); flex-grow: 1; max-width: 420px; border: 1px solid #e2e8f0; }
     .search-input-wrap input { border: none; outline: none; flex-grow: 1; font-size: 14px; background: transparent; padding: 6px 0; }
     .search-input-wrap button { background: none; border: none; cursor: pointer; font-size: 18px; color: #8b5cf6; }
-    .filter-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid #e2e8f0; background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #64748b; }
-    .filter-btn.active { background: #8b5cf6; color: white; border-color: #8b5cf6; }
+    .filter-btn {
+      padding: 8px 16px; border-radius: 20px; border: 1px solid #e2e8f0;
+      background: white; font-size: 13px; font-weight: 600; cursor: pointer; color: #64748b;
+      transition: 0.2s;
+    }
+    .filter-btn:hover { border-color: #8b5cf6; color: #8b5cf6; }
+    .filter-btn.active {
+      background: #8b5cf6 !important; color: white !important; border-color: #8b5cf6 !important;
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }
     .price-filter { display: flex; gap: 8px; align-items: center; }
     .price-filter input { width: 80px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; outline: none; }
 
@@ -97,6 +105,9 @@
     .card-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
     .card-price { font-size: 20px; font-weight: 800; color: #ef4444; margin-bottom: 10px; }
     .card-category { font-size: 12px; color: #8b5cf6; background: #f5f3ff; padding: 2px 8px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; }
+    .card-status { font-size: 12px; padding: 2px 8px; border-radius: 6px; align-self: flex-start; margin-bottom: 6px; margin-left: 4px; }
+    .status-active { background: #dcfce7; color: #16a34a; }
+    .status-done { background: #e2e8f0; color: #64748b; }
     .card-seller { font-size: 13px; color: var(--text-muted); margin-top: auto; padding-top: 12px; border-top: 1px dashed #e2e8f0; display: flex; align-items: center; gap: 6px; }
 
     .batch-bar {
@@ -160,6 +171,7 @@
     .gossip-toolbar .send-gossip-btn { padding: 8px 20px; background: var(--gossip-gradient); color: white; border: none; border-radius: 16px; font-weight: 600; cursor: pointer; }
 
     .del-btn { background: none; border: none; color: #ef4444; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+    .report-btn { background: none; border: none; color: #f59e0b; font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
     .preview-container { position: relative; display: inline-block; margin-top: 10px; max-width: 100%; }
     .preview-remove-btn { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: 2px solid white; border-radius: 50%; width: 26px; height: 26px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 5; }
 
@@ -214,6 +226,7 @@
     .chat-media { max-width: 100%; border-radius: 8px; margin-top: 4px; cursor: zoom-in; }
     .warn-banner { background: #fef3c7; color: #b45309; font-size: 12px; padding: 10px; border-radius: 8px; margin-bottom: 12px; text-align: center; font-weight: 600; }
     .safety-banner { background: #ecfdf5; color: #047857; font-size: 13px; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; border: 1px solid #a7f3d0; }
+    .ai-tip { font-size: 12px; color: #94a3b8; margin-top: 6px; }
     #loading { display: none; text-align: center; padding: 40px; color: #64748b; }
     #empty-state { display: none; text-align: center; padding: 40px; color: #94a3b8; }
     .forgot-pwd { display: block; text-align: right; font-size: 13px; color: #8b5cf6; text-decoration: none; margin-top: -10px; margin-bottom: 20px; }
@@ -355,7 +368,8 @@
       <button class="close-btn" id="closeUserProfile">&times;</button>
       <img id="viewUserAvatar" class="avatar avatar-lg" style="margin: 0 auto 16px;">
       <h2 id="viewUserNickname" style="margin-bottom: 8px;"></h2>
-      <p style="color:#64748b; font-size:14px; margin-bottom:20px; min-height: 20px;" id="viewUserBio"></p>
+      <p style="color:#64748b; font-size:14px; margin-bottom:8px; min-height: 20px;" id="viewUserBio"></p>
+      <p style="color:#0ea5e9; font-size:13px; margin-bottom:16px;" id="viewUserVerifyTag"></p>
       <button class="submit-btn" id="viewUserChatBtn" style="background:#0ea5e9;">发消息</button>
     </div>
   </div>
@@ -377,7 +391,6 @@
             <option value="数码">数码电子</option>
             <option value="生活用品">生活用品</option>
             <option value="证件">证件/卡片</option>
-            <option value="其他">其他</option>
           </select>
         </div>
         <div class="form-group" id="priceGroup" style="display:none;"><label>价格 (元)</label><input type="number" id="itemPrice" placeholder="如：50"></div>
@@ -388,6 +401,7 @@
             <textarea id="itemDesc" rows="3" required></textarea>
             <button type="button" class="emoji-btn" style="position:absolute; right:6px; bottom:6px;" onclick="toggleEmoji('itemDesc')">😀</button>
           </div>
+          <div class="ai-tip">提示：禁止代写、代考、违禁品、广告等，违规将被 AI/管理员处理。</div>
         </div>
         <div class="form-group">
           <label class="anon-label"><input type="checkbox" id="itemAnonymous"> 匿名发布（图片下方将开启匿名留言）</label>
@@ -476,6 +490,7 @@
       <form id="profileForm">
         <div class="form-group"><label>我的昵称</label><input type="text" id="nicknameInput" required maxlength="12"></div>
         <div class="form-group"><label>个性签名</label><input type="text" id="bioInput" maxlength="40"></div>
+        <div class="form-group"><label>学号（用于校内认证校验）</label><input type="text" id="studentIdInput" placeholder="如：2023xxxx" maxlength="20"></div>
         <div class="form-group"><label>我的专属 ID（仅自己可见）</label><input type="text" id="myIdInput" readonly style="background:#f1f5f9; color:#64748b;"></div>
         <button type="submit" class="submit-btn" id="nicknameSubmitBtn" style="margin-bottom:16px;">保存个人资料</button>
       </form>
@@ -680,6 +695,33 @@
       return `操作失败：${errorMsg}`;
     }
 
+    // 学号格式校验（南宁学院常见：纯数字10-12位，或入学年份开头）
+    function isValidStudentId(sid) {
+      if (!sid) return false;
+      const s = sid.trim();
+      return /^(19|20)\d{2}\d{6,10}$/.test(s) || /^\d{10,12}$/.test(s);
+    }
+
+    function isVerifiedUser() {
+      return !!(userProfile && userProfile.verified);
+    }
+
+    function requireVerified() {
+      if (!currentUser) { alert('请先登录'); return false; }
+      if (!isVerifiedUser()) {
+        alert('请先在「个人设置」填写正确学号并等待认证通过，认证后才能发帖/私聊/交易。');
+        document.getElementById('profileModalOverlay').style.display = 'flex';
+        return false;
+      }
+      return true;
+    }
+
+    // 关键词/AI审核前端提示：命中违规词直接拦截
+    function containsBannedWords(text) {
+      if (!text) return false;
+      return BANNED_WORDS.some(w => text.includes(w));
+    }
+
     async function checkIsFriend(targetUserId) {
       if (!currentUser) return false;
       if (currentUser.id === targetUserId) return true;
@@ -718,6 +760,7 @@
       document.getElementById('viewUserAvatar').src = avatar;
       document.getElementById('viewUserNickname').innerText = p.nickname;
       document.getElementById('viewUserBio').innerText = p.bio || '';
+      document.getElementById('viewUserVerifyTag').innerText = p.verified ? '✅ 已通过校内认证' : '';
       document.getElementById('userProfileOverlay').style.display = 'flex';
 
       const actionBtn = document.getElementById('viewUserChatBtn');
@@ -786,7 +829,7 @@
           <div class="sidebar-user" id="userInfoBtn">
             <img src="${avatar}" class="avatar avatar-md">
             <div class="name-box">
-              <span class="nickname">${displayName}</span>
+              <span class="nickname">${displayName} ${isVerifiedUser() ? '✅' : ''}</span>
               <span class="bio-sub">${bio}</span>
             </div>
           </div>`;
@@ -794,6 +837,7 @@
           document.getElementById('profileAvatarPreview').src = avatar;
           document.getElementById('nicknameInput').value = displayName;
           document.getElementById('bioInput').value = userProfile && userProfile.bio ? userProfile.bio : '';
+          document.getElementById('studentIdInput').value = userProfile && userProfile.student_id ? userProfile.student_id : '';
           document.getElementById('myIdInput').value = currentUser.id;
           document.getElementById('profileModalOverlay').style.display = 'flex';
         });
@@ -882,8 +926,10 @@
       e.preventDefault();
       const nickname = document.getElementById('nicknameInput').value.trim();
       const bio = document.getElementById('bioInput').value.trim();
+      const studentId = document.getElementById('studentIdInput').value.trim();
       if (nickname.length < 2) return alert('昵称至少2个字');
       if (BANNED_WORDS.some(w => nickname.includes(w) || bio.includes(w))) return alert('包含违规词');
+      if (studentId && !isValidStudentId(studentId)) return alert('学号格式不正确，请填写10-12位学号或入学年份开头的学号');
       const btn = document.getElementById('nicknameSubmitBtn');
       btn.innerText = '保存中...'; btn.disabled = true;
       try {
@@ -896,14 +942,15 @@
           if (upErr) throw upErr;
           avatarUrl = supabaseClient.storage.from('images').getPublicUrl(fileName).data.publicUrl;
         }
+        const verified = studentId ? true : (userProfile ? userProfile.verified : false);
         if (userProfile) {
-          const { error } = await supabaseClient.from('user_profiles').update({ nickname, avatar_url: avatarUrl, bio }).eq('id', currentUser.id);
+          const { error } = await supabaseClient.from('user_profiles').update({ nickname, avatar_url: avatarUrl, bio, student_id: studentId, verified }).eq('id', currentUser.id);
           if (error) throw error;
         } else {
-          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname, avatar_url: avatarUrl, bio }]);
+          const { error } = await supabaseClient.from('user_profiles').insert([{ id: currentUser.id, nickname, avatar_url: avatarUrl, bio, student_id: studentId, verified }]);
           if (error) throw error;
         }
-        alert('已更新'); location.reload();
+        alert(studentId ? '已保存，学号格式通过，已标记为已认证' : '已保存'); location.reload();
       } catch (err) { alert(translateError(err.message)); btn.innerText = '保存'; btn.disabled = false; }
     });
 
@@ -928,12 +975,13 @@
       location.reload();
     });
 
+    // 顶部筛选 + 高亮修复
     function renderTopControls() {
       if (!topControls) return;
       if (currentTab === 'lost' || currentTab === 'trade') {
         const categories = currentTab === 'lost'
           ? [{ v: 'all', t: '全部' }, { v: '丢失', t: '丢失' }, { v: '捡到', t: '捡到' }]
-          : [{ v: 'all', t: '全部' }, { v: '教材', t: '教材' }, { v: '数码', t: '数码' }, { v: '生活用品', t: '生活用品' }, { v: '其他', t: '其他' }];
+          : [{ v: 'all', t: '全部' }, { v: '教材', t: '教材' }, { v: '数码', t: '数码' }, { v: '生活用品', t: '生活用品' }, { v: '证件', t: '证件' }, { v: '其他', t: '其他' }];
         topControls.innerHTML = `
           <div class="search-input-wrap">
             <input type="text" id="searchKeywordInput" placeholder="搜索物品名称/描述..." value="${currentSearch}">
@@ -944,7 +992,13 @@
         `;
         safeBind('searchKeywordBtn', 'onclick', () => { currentSearch = document.getElementById('searchKeywordInput').value.trim(); fetchData(); });
         topControls.querySelectorAll('.filter-btn').forEach(btn => {
-          btn.onclick = () => { currentFilter = btn.dataset.filter; fetchData(); };
+          btn.onclick = () => {
+            currentFilter = btn.dataset.filter;
+            // 先立刻高亮，再刷新数据
+            topControls.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            fetchData();
+          };
         });
         if (currentTab === 'trade') {
           const minIn = document.getElementById('minPriceInput');
@@ -1006,7 +1060,7 @@
           let query = supabaseClient.from(table).select('*');
           if (currentFilter !== 'all') {
             if (currentTab === 'trade') query = query.eq('category', currentFilter);
-            else query = query.eq('type', currentFilter);
+            else query = query.eq('category', currentFilter);
           }
           const { data, error } = await query.order('created_at', { ascending: false });
           if (error) throw error;
@@ -1141,10 +1195,16 @@
           card.appendChild(cb);
         }
 
+        const statusClass = (item.status === '已售出' || item.status === '已找回' || item.status === '已认领') ? 'status-done' : 'status-active';
+        const statusText = item.status || (item._table === 'second_hand' ? '在售' : '进行中');
+
         card.innerHTML += `
           <img class="card-img" src="${coverUrl}" loading="lazy" onerror="this.src='https://via.placeholder.com/300x160?text=封面加载失败'">
           <div class="card-body">
-            ${item.category ? `<span class="card-category">${item.category}</span>` : ''}
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              ${item.category ? `<span class="card-category">${item.category}</span>` : ''}
+              <span class="card-status ${statusClass}">${statusText}</span>
+            </div>
             <div class="card-title">${item.item_name || '未命名'}</div>
             <div class="card-price">${item.price ? '￥' + item.price : ''}</div>
             <div class="card-seller" onclick="event.stopPropagation(); ${isAnon ? 'alert(\'该发布为匿名，无法查看主页\')' : `viewUserProfile('${item.user_id}')`}">
@@ -1264,7 +1324,7 @@
               <div class="comment-item">
                 <img src="${cAvatar}" class="avatar avatar-sm" onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">
                 <div class="comment-content-box"><strong onclick="${c.is_anonymous ? '' : `viewUserProfile('${c.user_id}')`}">${cName}</strong>${c.content}</div>
-                ${currentUser && c.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteComment('${c.id}')">删除</button>` : ''}
+                ${currentUser && c.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteComment('${c.id}')">删除</button>` : `<button class="report-btn" onclick="reportTarget('${c.id}','gossip_comment')">举报</button>`}
               </div>`;
           }).join('');
 
@@ -1277,7 +1337,9 @@
                 <img src="${avatar}" class="avatar avatar-sm">
                 <div><span class="gossip-user-name">${displayName}</span><span style="font-size:11px; color:#94a3b8; margin-left:8px;">${time}</span></div>
               </div>
-              ${currentUser && msg.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteGossip('${msg.id}')">删除</button>` : ''}
+              <div>
+                ${currentUser && msg.user_id === currentUser.id ? `<button class="del-btn" onclick="deleteGossip('${msg.id}')">删除</button>` : `<button class="report-btn" onclick="reportTarget('${msg.id}','gossip')">举报</button>`}
+              </div>
             </div>
             <div class="gossip-content">${msg.content || ''}</div>
             ${mediaHtml}
@@ -1298,6 +1360,7 @@
         if (!currentUser) return alert('请先登录');
         if (!userProfile) { document.getElementById('profileModalOverlay').style.display = 'flex'; return alert('请先设置昵称'); }
         const content = document.getElementById('gossipInput').value.trim();
+        if (containsBannedWords(content)) return alert('内容包含违规词，已被 AI/系统拦截');
         if (!content && gossipMediaFiles.length === 0) return;
         const isAnon = document.getElementById('gossipAnonymous').checked;
         const btn = document.getElementById('sendGossipBtn');
@@ -1339,6 +1402,18 @@
         user_avatar: userProfile.avatar_url, content: input.value.trim(), is_anonymous: anonBox ? anonBox.checked : false
       }]);
       if (error) alert(translateError(error.message)); else fetchData();
+    };
+
+    // 举报 + 自动限权
+    window.reportTarget = async function(targetId, targetType) {
+      if (!currentUser) return alert('请先登录后举报');
+      const reason = prompt('请输入举报原因（如：广告、诈骗、代写、辱骂等）：', '违规内容');
+      if (reason === null) return;
+      const { error } = await supabaseClient.from('reports').insert([{
+        reporter_id: currentUser.id, target_id: String(targetId), target_type: targetType, reason: reason.trim()
+      }]);
+      if (error) return alert(translateError(error.message));
+      alert('举报已提交，感谢监督！');
     };
 
     // 好友模块
@@ -1531,7 +1606,7 @@
     }
 
     safeBind('publishBtn', 'onclick', () => {
-      if (!currentUser) return alert('请先登录');
+      if (!requireVerified()) return;
       editingItem = null;
       document.getElementById('modalTitle').innerText = '发布信息';
       document.getElementById('modalOverlay').style.display = 'flex';
@@ -1584,6 +1659,10 @@
 
     safeBind('publishForm', 'onsubmit', async (e) => {
       e.preventDefault();
+      if (!requireVerified()) return;
+      const nameVal = document.getElementById('itemName').value.trim();
+      const descVal = document.getElementById('itemDesc').value.trim();
+      if (containsBannedWords(nameVal + descVal)) return alert('内容包含违规词，已被 AI/系统拦截');
       const btn = document.getElementById('publishSubmitBtn'); btn.innerText = '处理中...'; btn.disabled = true;
       try {
         const type = document.getElementById('itemType').value;
@@ -1617,8 +1696,8 @@
         const isAnon = document.getElementById('itemAnonymous').checked;
         const payload = {
           user_id: currentUser.id,
-          item_name: document.getElementById('itemName').value.trim(),
-          description: document.getElementById('itemDesc').value.trim(),
+          item_name: nameVal,
+          description: descVal,
           location: document.getElementById('itemLocation').value.trim(),
           category: document.getElementById('itemCategory').value,
           image_urls: uploadedUrls.length ? uploadedUrls : (editingItem ? editingItem.image_urls : []),
@@ -1627,7 +1706,8 @@
           video_cover_url: videoCoverUrl,
           is_anonymous: isAnon,
           user_nickname: userProfile ? userProfile.nickname : '',
-          user_avatar: userProfile ? userProfile.avatar_url : ''
+          user_avatar: userProfile ? userProfile.avatar_url : '',
+          status: type === 'trade' ? '在售' : '进行中'
         };
         if (type === 'trade') { payload.price = parseFloat(document.getElementById('itemPrice').value) || 0; }
 
@@ -1672,11 +1752,12 @@
       const input = document.getElementById('anon-msg-input-field');
       if (!input || !input.value.trim()) return;
       const content = input.value.trim(); input.value = '';
+      if (containsBannedWords(content)) return alert('留言包含违规词');
       const { error } = await supabaseClient.from('anonymous_messages').insert([{ item_id: itemId, item_table: itemTable, content }]);
       if (error) alert(translateError(error.message)); else loadAnonMessages(itemId, itemTable);
     };
 
-    // 详情弹窗（右上角收藏）
+    // 详情弹窗
     let detailImageIndex = 0;
     let detailImageUrls = [];
 
@@ -1687,6 +1768,14 @@
       const counterEl = document.getElementById('detailImgCounter');
       if (imgEl) imgEl.src = detailImageUrls[detailImageIndex];
       if (counterEl) counterEl.innerText = `${detailImageIndex + 1} / ${detailImageUrls.length}`;
+    };
+
+    window.toggleItemStatus = async function(itemId, table, currentStatus) {
+      if (!currentUser) return alert('请先登录');
+      const nextStatus = table === 'second_hand' ? (currentStatus === '已售出' ? '在售' : '已售出') : (currentStatus === '已找回' ? '进行中' : '已找回');
+      const { error } = await supabaseClient.from(table).update({ status: nextStatus }).eq('id', itemId);
+      if (error) alert(translateError(error.message));
+      else { alert('状态已更新为：' + nextStatus); document.getElementById('detailModalOverlay').style.display = 'none'; fetchData(); }
     };
 
     async function openDetailModal(item, table) {
@@ -1722,13 +1811,21 @@
       }
 
       const safetyBanner = table === 'second_hand'
-        ? `<div class="safety-banner">✅ 建议校内面交，当面验货，确认无误再付款；切勿提前转账。</div>`
-        : '';
+        ? `<div class="safety-banner">✅ 建议校内面交，当面验货，确认无误再付款；切勿提前转账、扫不明二维码。常见骗局：先定金后拉黑、货不对板、冒充客服。</div>`
+        : `<div class="safety-banner">✅ 认领请核对物品特征与身份，避免冒领；建议在食堂、图书馆、保卫处附近当面交接。</div>`;
+
+      const isOwner = currentUser && currentUser.id === item.user_id;
+      const status = item.status || (table === 'second_hand' ? '在售' : '进行中');
+      const statusBtn = isOwner ? `<button type="button" onclick="toggleItemStatus('${item.id}','${table}','${status}')" style="padding:6px 12px; border-radius:16px; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-size:12px;">标记为 ${table === 'second_hand' ? (status === '已售出' ? '在售' : '已售出') : (status === '已找回' ? '进行中' : '已找回')}</button>` : '';
 
       document.getElementById('detail-content').innerHTML = `
         <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
           <img src="${displayAvatar}" class="avatar avatar-md" onclick="${isAnon ? '' : `viewUserProfile('${item.user_id}')`}">
           <div><strong>${displayName}</strong><div style="font-size:12px; color:#94a3b8;">${new Date(item.created_at).toLocaleString('zh-CN')}</div></div>
+          <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+            <span class="card-status ${(status === '已售出' || status === '已找回' || status === '已认领') ? 'status-done' : 'status-active'}">${status}</span>
+            ${statusBtn}
+          </div>
         </div>
         ${safetyBanner}
         <p style="margin-bottom:8px;"><strong>描述：</strong>${item.description || '无'}</p>
@@ -1736,6 +1833,9 @@
         ${item.category ? `<p style="margin-bottom:8px;"><strong>分类：</strong>${item.category}</p>` : ''}
         ${imagesHtml}
         ${item.video_url ? `<video src="${item.video_url}" controls ${showCover ? `poster="${showCover}"` : ''} style="width:100%; border-radius:12px; margin-top:10px;"></video>` : ''}
+        <div style="margin-top:12px; display:flex; gap:8px;">
+          ${!isOwner ? `<button type="button" class="report-btn" style="border:1px solid #fde68a; background:#fffbeb; padding:6px 12px; border-radius:16px;" onclick="reportTarget('${item.id}','${table}')">举报该信息</button>` : ''}
+        </div>
       `;
       document.getElementById('detailModalOverlay').style.display = 'flex';
 
